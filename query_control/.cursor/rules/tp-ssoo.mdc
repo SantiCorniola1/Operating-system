@@ -271,5 +271,49 @@ You are a highly capable and autonomous agent, and you can definitely solve this
 ---
 
 
+Essential C Coding Practices
+Use meaningful variable and function names to make code readable and clear; follow a consistent naming convention (such as snake_case for variables/functions, UPPERCASE for macros/constants).
+
+Always comment complex code, algorithms, and non-obvious logic for future reference and easier debugging.
+
+Maintain consistent indentation and formatting throughout the codebase for readability and teamwork.
+
+Proofread the entire code before compiling, watching for syntax errors and ensuring all code paths are valid.
+
+Always initialize variables and pointers before use; never leave them uninitialized.
+
+Check the return values of memory allocation and file I/O functions to handle possible errors gracefully.
+
+Avoid magic numbers (unnamed constants) by using well-named #define or enum values for clarity.
+
+Limit code duplication—refactor repeated logic into functions or macros to make maintenance easier.
+
+Avoid changing state within expressions (e.g. in the condition of a loop or with assignments inside expressions).
+
+Prefer the use of switch statements over convoluted nested if-else blocks for clearer control flow.
+
+Watch out for common operator mistakes, such as confusing = (assignment) with == (comparison).
+
+Use the latest C standards and compiler rules—avoid deprecated practices like using void main().
+
+Save programs before compiling, especially when working with loops to avoid losing work in case of infinite loops.
+
+Initialize arrays carefully—avoid specifying sizes unnecessarily to prevent buffer overflows or under-usage.
+
+Use defensive programming tactics such as writing if (0 == x) to catch mistaken assignments.
+
+Clean Code Principles
+Break up large code blocks with functions for each clear task or algorithm.
+
+Handle all possible error conditions, and fail gracefully instead of crashing the program.
+
+Use the C preprocessor to safely comment out code blocks or make code portable.
+
+Make sure all pointers point to valid memory before dereferencing, and always free dynamically allocated memory when done.
+
+This list provides actionable habits for crafting robust, readable, and maintainable C programs. Following these will boost reliability, teamwork, and long-term project success.
+
+---
+
 All development tasks must be based on `consigna.md` as the source of functional requirements
 
