@@ -7,13 +7,16 @@
 
 int main(int argc, char* argv[]) {
     // Validar argumentos según consigna: ./bin/worker [archivo_config] [ID Worker]
-    if (argc != 3) {
-        printf("Uso: %s [archivo_config] [ID Worker]\n", argv[0]);
-        return EXIT_FAILURE;
-    }
+    // if (argc != 3) {
+    //     printf("Uso: %s [archivo_config] [ID Worker]\n", argv[0]);
+    //     return EXIT_FAILURE;
+    // }
 
-    char* config_path = argv[1];
-    int worker_id = atoi(argv[2]);
+    // char* config_path = argv[1];
+    // int worker_id = atoi(argv[2]);
+
+     char* config_path = "src/Config/worker.config";
+     int worker_id = 1;
 
     // Crear logger
     char log_name[50];

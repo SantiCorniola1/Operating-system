@@ -9,7 +9,7 @@
 
 
 typedef struct {
-    char* puerto_escucha; 
+    const char* puerto_escucha; 
     char* algoritmo_planificacion;
     int tiempo_aging;
     char* log_level;

@@ -29,18 +29,24 @@ void master_process_connections(void *args)
         {
         case HANDSHAKEQC:
             log_info(logger, "## Se conecta un Query Control");
-            if (master_handle_query_control_handshake(logger, socket_conexion) == 0) {
+            if (master_handle_query_control_handshake(logger, socket_conexion) == 0)
+            {
                 log_info(logger, "Handshake con Query Control completado exitosamente");
-            } else {
+            }
+            else
+            {
                 log_error(logger, "Error en handshake con Query Control");
             }
             break;
 
         case HANDSHAKEWORKER:
             log_info(logger, "## Se conecta un Worker");
-            if (master_handle_worker_handshake(logger, socket_conexion) == 0) {
+            if (master_handle_worker_handshake(logger, socket_conexion) == 0)
+            {
                 log_info(logger, "Handshake con Worker completado exitosamente");
-            } else {
+            }
+            else
+            {
                 log_error(logger, "Error en handshake con Worker");
             }
             break;
@@ -58,21 +64,65 @@ void master_process_connections(void *args)
 
 int master_handle_query_control_handshake(t_log *logger, int socket_conexion)
 {
-    log_debug(logger, "Procesando handshake con Query Control en socket %d", socket_conexion);
+int query_size;
+int prioridad;
 
-    // TODO: Implementar lógica específica del handshake con Query Control
-    // - Recibir información de la query
-    // - Asignar ID único a la query
-    // - Agregar a cola de planificación
-    // - Enviar confirmación al Query Control
+log_debug(logger, "Procesando handshake con Query Control en socket %d", socket_conexion);
 
-    log_debug(logger, "Handshake con Query Control completado");
+// Recibir tamaño del path
+if (recv(socket_conexion, &query_size, sizeof(int), MSG_WAITALL) <= 0) {
+    log_error(logger, "Error al recibir tamaño de query_path");
+    return -1;
+}
+
+// Reservar memoria para el path
+char* query_path = malloc(query_size);
+if (!query_path) {
+    log_error(logger, "Error al reservar memoria para query_path");
+    return -1;
+}
+
+// Recibir el path
+if (recv(socket_conexion, query_path, query_size, MSG_WAITALL) <= 0) {
+    log_error(logger, "Error al recibir query_path");
+    free(query_path);
+    return -1;
+}
+
+// Recibir la prioridad
+if (recv(socket_conexion, &prioridad, sizeof(int), MSG_WAITALL) <= 0) {
+    log_error(logger, "Error al recibir prioridad");
+    free(query_path);
+    return -1;
+}
+
+log_debug(logger, "Handshake Query Control - query_size: %i, query_path: %s, prioridad: %i", 
+         query_size, query_path, prioridad);
+
+// Ahora podés trabajar con query_path y prioridad
+// ... asignar ID, encolar, etc.
+
+
+
+
+
+
+
+free(query_path); // liberalo cuando ya no lo necesites
     return 0;
 }
 
 int master_handle_worker_handshake(t_log *logger, int socket_conexion)
 {
+    int worker_id;
     log_debug(logger, "Procesando handshake con Worker en socket %d", socket_conexion);
+
+
+    if (recv(socket_conexion, &worker_id, sizeof(int), MSG_WAITALL) <= 0) {
+    log_error(logger, "Error al recibir prioridad");
+    return -1;
+}
+    log_debug(logger, "Handshake Worker - worker_id: %i", worker_id);
 
     // TODO: Implementar lógica específica del handshake con Worker
     // - Recibir ID del worker

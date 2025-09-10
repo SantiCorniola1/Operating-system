@@ -18,6 +18,7 @@ int create_server_socket(const char* port, t_log* logger) {
         return -1;
     }
     
+
     struct sockaddr_in server_addr;
     server_addr.sin_family = AF_INET;
     server_addr.sin_addr.s_addr = INADDR_ANY;

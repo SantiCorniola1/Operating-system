@@ -28,7 +28,7 @@ t_query_control_connection* query_control_init_connection(char* ip_master, char*
     connection->ip_master = malloc(strlen(ip_master) + 1);
     connection->puerto_master = malloc(strlen(puerto_master) + 1);
 
-    if (connection->query_path == NULL || connection->ip_master == NULL || connection->puerto_master == NULL) {
+    if (connection->query_path == NULL ||connection->ip_master == NULL || connection->puerto_master == NULL) {
         log_error(logger, "Error al asignar memoria para strings de conexión");
         query_control_close_connection(connection);
         return NULL;

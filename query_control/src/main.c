@@ -6,14 +6,18 @@
 
 int main(int argc, char* argv[]) {
     // Validar argumentos según consigna: ./bin/query [archivo_config] [archivo_query] [prioridad]
-    if (argc != 4) {
-        printf("Uso: %s [archivo_config] [archivo_query] [prioridad]\n", argv[0]);
-        return EXIT_FAILURE;
-    }
+    // if (argc != 4) {
+    //     printf("Uso: %s [archivo_config] [archivo_query] [prioridad]\n", argv[0]);
+    //     return EXIT_FAILURE;
+    // }
 
-    char* config_path = argv[1];
-    char* query_path = argv[2];
-    int prioridad = atoi(argv[3]);
+//    char* config_path = argv[1];
+//    char* query_path = argv[2];
+//    int prioridad = atoi(argv[3]);
+
+    char* config_path = "src/Config/query_control.config";
+    char* query_path = "src/Config/query/query_example.config";
+    int prioridad = 2;
 
     // Validar prioridad
     if (prioridad < 0) {
