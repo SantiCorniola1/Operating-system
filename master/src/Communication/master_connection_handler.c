@@ -99,6 +99,9 @@ if (recv(socket_conexion, &prioridad, sizeof(int), MSG_WAITALL) <= 0) {
 log_debug(logger, "Handshake Query Control - query_size: %i, query_path: %s, prioridad: %i", 
          query_size, query_path, prioridad);
 
+add_to_query_control_connected_list(socket_conexion,prioridad,query_path);
+print_query_control_connected_list(logger);
+
 // Ahora podés trabajar con query_path y prioridad
 // ... asignar ID, encolar, etc.
 

@@ -1,0 +1,70 @@
+#include "../Include/Communication/query_control_list.h"
+
+static t_list *query_control_connected_list = NULL; 
+
+static int id = 0;
+
+static pthread_mutex_t m_query_control = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t id_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+void init_query_control_connected_list() {
+    if (query_control_connected_list == NULL) {
+        query_control_connected_list = list_create();
+        if (query_control_connected_list == NULL) {
+            perror("Fallo al crear lista de Query Control");
+        }
+    }
+}
+
+void add_to_query_control_connected_list(int socket, int prioridad, char* query_path) {
+    querys_conectadas_t *new_query_entry = malloc(sizeof(querys_conectadas_t));
+    if (new_query_entry == NULL) {
+        perror("Fallo al asignar memoria para la nueva entrada de Query");
+        return;
+    }
+
+    pthread_mutex_lock(&id_mutex);
+    new_query_entry->pid = id;
+    id++;
+    pthread_mutex_unlock(&id_mutex);
+
+    new_query_entry->prioridad = prioridad;
+    new_query_entry->query_socket = socket;
+    new_query_entry->socket_worker_asociado = -1;   // -1 = no asociado
+    new_query_entry->query_path = query_path;       // se asume que viene strdup o está vivo
+
+    pthread_mutex_lock(&m_query_control);
+    list_add(query_control_connected_list, new_query_entry);
+    pthread_mutex_unlock(&m_query_control);
+}
+
+void print_query_control_connected_list(t_log* logger) {
+    pthread_mutex_lock(&m_query_control);
+
+    if (query_control_connected_list == NULL || list_is_empty(query_control_connected_list)) {
+        log_debug(logger, "QueryControl: la lista está vacía.");
+        pthread_mutex_unlock(&m_query_control);
+        return;
+    }
+
+    int sz = list_size(query_control_connected_list);
+    log_debug(logger, "QueryControl: cantidad de elementos = %d", sz);
+
+    for (int i = 0; i < sz; i++) {
+        querys_conectadas_t* q = list_get(query_control_connected_list, i);
+        if (!q) {
+            log_debug(logger, "  [%d] <NULL>", i);
+            continue;
+        }
+        log_debug(logger,
+                  "  [%d] PID=%d | Prioridad=%d | Socket Query=%d | Socket Worker=%d | Path=%s",
+                  i,
+                  q->pid,
+                  q->prioridad,
+                  q->query_socket,
+                  q->socket_worker_asociado,
+                  q->query_path ? q->query_path : "(null)");
+    }
+
+    pthread_mutex_unlock(&m_query_control);
+}
