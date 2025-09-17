@@ -17,6 +17,7 @@ t_master_config* leer_config_master(char* config_path, t_log* logger) {
     
     // Leer puerto de escucha
     if (config_has_property(config_file, "PUERTO_ESCUCHA")) {
+        config->puerto_escucha = malloc(strlen(config_get_string_value(config_file, "PUERTO_ESCUCHA")) + 1);
         strcpy(config->puerto_escucha, config_get_string_value(config_file, "PUERTO_ESCUCHA"));
         log_debug(logger, "Puerto de escucha configurado: %s", config->puerto_escucha);
     } else {

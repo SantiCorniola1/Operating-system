@@ -6,6 +6,7 @@
 #include "utils/utils.h"
 #include "utils/Server/Include/server_connection.h"
 
+
 /**
  * @brief Procesa las conexiones entrantes de clientes (Query Control y Workers)
  * @param args Argumentos de la conexión (t_conexion_args*)

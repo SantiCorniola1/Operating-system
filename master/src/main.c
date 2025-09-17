@@ -14,6 +14,8 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "Iniciando modulo Master");
 
+    init_query_control_connected_list();
+
     // Cargar configuración
 
     t_master_config* config = leer_config_master("src/Config/master.config", logger);
@@ -22,7 +24,7 @@ int main(int argc, char* argv[]) {
         log_destroy(logger);
         return EXIT_FAILURE;
     }
-
+    log_debug(logger, "Puerto de escucha: %s", config->puerto_escucha);
     int socket_master = create_server_socket(config->puerto_escucha, logger);
     if (socket_master == -1) {
         log_error(logger, "Error al crear servidor del master");

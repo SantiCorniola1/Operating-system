@@ -25,7 +25,7 @@ typedef struct
   int socket_conexion;
 } t_conexion_args;
 
-int create_server_socket(const char* port, t_log* logger);
+int create_server_socket(char* port, t_log* logger);
 int wait_clients(t_log *logger, int socket_servidor);
 // int handle_clients(t_log *logger, int socket_servidor);
 // void process_connections(void *args);

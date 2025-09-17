@@ -3,7 +3,7 @@
 #include <pthread.h>
 #include "../utils.h"
 
-int create_server_socket(const char* port, t_log* logger) {
+int create_server_socket(char* port, t_log* logger) {
     int server_socket = socket(AF_INET, SOCK_STREAM, 0);
     if (server_socket == -1) {
         log_error(logger, "Error al crear socket servidor");

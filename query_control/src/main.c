@@ -16,7 +16,7 @@ int main(int argc, char* argv[]) {
 //    int prioridad = atoi(argv[3]);
 
     char* config_path = "src/Config/query_control.config";
-    char* query_path = "src/test_queries/example_query.txt";
+    char* query_path = "src/Config/query/query_example.txt";
     int prioridad = 2;
 
     // Validar prioridad
