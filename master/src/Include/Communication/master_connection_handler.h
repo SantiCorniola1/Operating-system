@@ -6,6 +6,7 @@
 #include "utils/utils.h"
 #include "utils/Server/Include/server_connection.h"
 #include "Include/Communication/query_control_list.h"
+#include "Include/Communication/workers_list.h"
 
 
 /**

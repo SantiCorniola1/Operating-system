@@ -101,8 +101,8 @@ log_debug(logger, "Handshake Query Control - query_size: %i, query_path: %s, pri
          query_size, query_path, prioridad);
 
 querys_conectadas_t* new_query = add_to_query_control_connected_list(socket_conexion, prioridad, query_path);
-
-add_to_ready_queue(&new_query, logger);
+printf("New Query added with PID %d\n", new_query->pid);
+add_to_ready_queue(new_query, logger);
 print_query_control_connected_list(logger);
 
 // Ahora podés trabajar con query_path y prioridad
@@ -124,16 +124,16 @@ int master_handle_worker_handshake(t_log *logger, int socket_conexion)
     log_debug(logger, "Procesando handshake con Worker en socket %d", socket_conexion);
 
 
-    if (recv(socket_conexion, &worker_id, sizeof(int), MSG_WAITALL) <= 0) {
+    if (recv(socket_conexion, &worker_id, sizeof(int), MSG_WAITALL) < 0) {
     log_error(logger, "Error al recibir prioridad");
     return -1;
 }
     log_debug(logger, "Handshake Worker - worker_id: %i", worker_id);
 
     // TODO: Implementar lógica específica del handshake con Worker
-    // - Recibir ID del worker
-    // - Registrar worker en lista de workers disponibles
-    // - Incrementar contador de workers
+    add_to_workers_list(socket_conexion, worker_id);
+    print_workers_list(logger);
+    printf("Cantidad de Workers conectados: %d\n", count_workers());
     // - Enviar confirmación al Worker
     // - Iniciar planificación si hay queries pendientes
 
