@@ -6,6 +6,8 @@
 #include <string.h>
 #include <commons/config.h>
 #include <commons/log.h>
+#include "../Include/Communication/query_control_list.h"
+#include <commons/collections/queue.h>
 
 
 

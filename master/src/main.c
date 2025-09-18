@@ -2,6 +2,9 @@
 #include "Include/master_config.h"
 #include "Include/Communication/master_connection.h"
 #include "Include/Communication/master_connection_handler.h"
+#include "Include/Communication/query_control_list.h"
+#include "Include/planificador.h"
+
 
 int main(int argc, char* argv[]) {
 
@@ -15,6 +18,7 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Iniciando modulo Master");
 
     init_query_control_connected_list();
+    initialize_state_queues_and_mutexes(logger);
 
     // Cargar configuración
 

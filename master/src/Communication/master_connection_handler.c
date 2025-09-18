@@ -1,5 +1,6 @@
 #include "../Include/Communication/master_connection_handler.h"
 
+
 void master_process_connections(void *args)
 {
     t_conexion_args *conexion_args = (t_conexion_args *)args;
@@ -99,7 +100,9 @@ if (recv(socket_conexion, &prioridad, sizeof(int), MSG_WAITALL) <= 0) {
 log_debug(logger, "Handshake Query Control - query_size: %i, query_path: %s, prioridad: %i", 
          query_size, query_path, prioridad);
 
-add_to_query_control_connected_list(socket_conexion,prioridad,query_path);
+querys_conectadas_t* new_query = add_to_query_control_connected_list(socket_conexion, prioridad, query_path);
+
+add_to_ready_queue(&new_query, logger);
 print_query_control_connected_list(logger);
 
 // Ahora podés trabajar con query_path y prioridad

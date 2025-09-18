@@ -20,7 +20,7 @@ typedef struct
 } querys_conectadas_t;
 
 void init_query_control_connected_list();
-void add_to_query_control_connected_list(int socket, int prioridad, char* query_path) ;
+querys_conectadas_t* add_to_query_control_connected_list(int socket, int prioridad, char* query_path) ;
 void print_query_control_connected_list(t_log* logger);
 
 
