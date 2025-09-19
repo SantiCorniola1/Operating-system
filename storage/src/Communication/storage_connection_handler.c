@@ -95,11 +95,12 @@ int storage_handle_worker_handshake(t_log *logger, int socket_conexion)
     // TODO: Recibir ID del worker del mensaje
     int worker_id;
 
-    if (recv(socket_conexion, &worker_id, sizeof(int), MSG_WAITALL) <= 0) {
-    log_error(logger, "Error al recibir worker_id");
-   
-    return -1;
-}
+    if (recv(socket_conexion, &worker_id, sizeof(int), MSG_WAITALL) <= 0)
+    {
+        log_error(logger, "Error al recibir worker_id");
+
+        return -1;
+    }
 
     log_debug(logger, "Handshake con Worker %d completado", worker_id);
 
