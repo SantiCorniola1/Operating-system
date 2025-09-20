@@ -49,8 +49,18 @@ bool crear_superblock(char *punto_montaje, t_log *logger)
 {
     char *superblock_path = string_from_format("%s/%s", punto_montaje, SUPERBLOCK_FILE);
 
-    FILE *file = fopen(superblock_path, "w");
-    if (file == NULL)
+    // verificar si ya existe
+    FILE *fileSuperBlock = fopen(superblock_path, "r");
+    if (fileSuperBlock != NULL)
+    {
+        fclose(fileSuperBlock);
+        free(superblock_path);
+        return true;
+    }
+
+    // no existe entonces se crea
+    FILE *fileSuperBlock = fopen(superblock_path, "w");
+    if (fileSuperBlock == NULL)
     {
         log_error(logger, "Error al crear superblock: %s", superblock_path);
         free(superblock_path);
@@ -58,10 +68,10 @@ bool crear_superblock(char *punto_montaje, t_log *logger)
     }
 
     // Escribir configuración inicial del superbloque
-    fprintf(file, "FS_SIZE=16384\n");   // 16KB por defecto
-    fprintf(file, "BLOCK_SIZE=1024\n"); // 1KB por bloque por defecto
+    fprintf(fileSuperBlock, "FS_SIZE=16384\n");   // 16KB por defecto
+    fprintf(fileSuperBlock, "BLOCK_SIZE=1024\n"); // 1KB por bloque por defecto
 
-    fclose(file);
+    fclose(fileSuperBlock);
     free(superblock_path);
 
     log_info(logger, "Superblock creado: %s", superblock_path);

@@ -27,13 +27,6 @@ bool inicializar_filesystem(t_storage_config *config, t_log *logger)
             return false;
         }
 
-        // Crear superblock con valores por defecto
-        if (!crear_superblock(config->punto_montaje, logger))
-        {
-            log_error(logger, "Error al crear superblock");
-            return false;
-        }
-
         // Leer configuración del superblock
         t_superblock *superblock = leer_superblock(config->punto_montaje, logger);
         if (superblock == NULL)
