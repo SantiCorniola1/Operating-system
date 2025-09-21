@@ -358,14 +358,6 @@ t_superblock *leer_superblock(char *punto_montaje, t_log *logger)
     return superblock;
 }
 
-void destruir_superblock(t_superblock *superblock)
-{
-    if (superblock != NULL)
-    {
-        free(superblock);
-    }
-}
-
 // =================== FUNCIONES DE METADATA ===================
 
 t_file_metadata *leer_metadata(char *punto_montaje, char *nombre_file, char *nombre_tag, t_log *logger)
