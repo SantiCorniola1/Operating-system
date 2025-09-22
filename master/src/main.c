@@ -6,6 +6,9 @@
 #include "Include/planificador.h"
 #include "Include/Communication/workers_list.h"
 
+// Variable global para control del planificador
+static bool planificador_running = true;
+static pthread_t planificador_thread;
 
 int main(int argc, char* argv[]) {
 
@@ -41,11 +44,35 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "Master servidor iniciado en puerto %s", config->puerto_escucha);
 
-    // Inicio servidor de escucha
-    while (master_handle_clients(logger, socket_master))
-    {
-        /* code */
+    // Inicializar argumentos para el planificador
+    sts_args_t planificador_args = {
+        .logger = logger,
+        .master_config = config,
+        .running_flag = &planificador_running
+    };
+
+    // Iniciar el planificador
+    if (pthread_create(&planificador_thread, NULL, short_term_scheduler_loop, &planificador_args) != 0) {
+        log_error(logger, "Error al crear el hilo del planificador");
+        close(socket_master);
+        destruir_config_master(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
     }
+
+    log_info(logger, "Planificador iniciado correctamente");
+
+    // Inicio servidor de escucha
+    while (master_handle_clients(logger, socket_master)) {
+        // El manejo de clientes continúa normalmente
+    }
+
+    // Señalizar finalización del planificador
+    planificador_running = false;
+    sem_post(&planificador_sem);  // Despertar al planificador para que pueda terminar
+    
+    // Esperar a que termine el planificador
+    pthread_join(planificador_thread, NULL);
 
 
 

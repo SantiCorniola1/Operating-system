@@ -58,6 +58,11 @@ void master_process_connections(void *args)
         }
     }
 
+    if(socket_conexion != -1) {
+        // Si salimos del bucle por error en recv, cerramos el socket
+        //aca manejo la desconexion del cliente, checkear si es QC o Worker
+    }
+
     // Cerrar socket al finalizar
     close(socket_conexion);
     log_debug(logger, "Conexión cerrada para socket %d", socket_conexion);
