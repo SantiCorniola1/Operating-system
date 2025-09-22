@@ -30,51 +30,61 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Iniciando Worker %d", worker_id);
 
     // Cargar configuración
-    t_worker_config* config = leer_config_worker(config_path, logger);
-    if (config == NULL) {
+    if (init_config_worker(config_path, logger) == EXIT_FAILURE) {
         log_error(logger, "Error al cargar la configuración del worker %d", worker_id);
         log_destroy(logger);
         return EXIT_FAILURE;
     }
 
     // TODO: Inicializar memoria interna según TAM_MEMORIA
-    log_info(logger, "Inicializando memoria interna de %d bytes", config->tam_memoria);
+    log_debug(logger, "Inicializando memoria interna de %d bytes", config_tam_memoria());
 
     // Inicializar conexiones (Storage primero, luego Master según consigna)
     t_worker_connections* connections = worker_init_connections(
         worker_id,
-        config->ip_storage, config->puerto_storage,
-        config->ip_master, config->puerto_master,
         logger
     );
 
     if (connections == NULL) {
         log_error(logger, "Error al inicializar conexiones del Worker %d", worker_id);
-        destruir_config_worker(config);
+        destruir_config_worker();
         log_destroy(logger);
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Worker %d inicializado correctamente", worker_id);
+    log_debug(logger, "Worker %d inicializado correctamente", worker_id);
 
-    // Crear hilo para manejar comunicación con Master
-    pthread_t master_thread;
-    if (pthread_create(&master_thread, NULL, worker_handle_master_communication, connections) != 0) {
-        log_error(logger, "Error al crear hilo de comunicación con Master");
-        worker_close_connections(connections);
-        destruir_config_worker(config);
-        log_destroy(logger);
-        return EXIT_FAILURE;
+    while (connections->socket_master != -1)
+    {
+        // // Esperar query desde master
+        // if(deserialize_query(connections) != 0) {
+        //     log_error(logger, "Error al procesar query en Worker %d", worker_id);
+        //     break;
+        // }
+        // // Parsear archivo query
+        // if(query_parser(connections) != 0) {
+        //     log_error(logger, "Error al parsear query en Worker %d", worker_id);
+        //     break;
+        // }
+
     }
+    
 
-    log_info(logger, "Worker %d listo para recibir queries del Master", worker_id);
+    // // Crear hilo para manejar comunicación con Master
+    // pthread_t master_thread;
+    // if (pthread_create(&master_thread, NULL, worker_handle_master_communication, connections) != 0) {
+    //     log_error(logger, "Error al crear hilo de comunicación con Master");
+    //     worker_close_connections(connections);
+    //     destruir_config_worker(config);
+    //     log_destroy(logger);
+    //     return EXIT_FAILURE;
+    // }
 
-    // Esperar a que termine el hilo del Master (el worker se mantiene activo)
-    pthread_join(master_thread, NULL);
+    log_debug(logger, "Worker %d listo para recibir queries del Master", worker_id);
 
     // Limpiar recursos
     worker_close_connections(connections);
-    destruir_config_worker(config);
+    destruir_config_worker();
     log_destroy(logger);
 
     return 0;
