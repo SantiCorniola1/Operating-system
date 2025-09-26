@@ -1,5 +1,7 @@
 #include "Include/storage_filesystem_utils.h"
+#include <commons/bitarray.h>
 #include <errno.h>
+#include <sys/mman.h>
 
 bool crear_estructura_directorios(char *punto_montaje, t_log *logger)
 {
@@ -84,27 +86,40 @@ bool crear_bitmap(char *punto_montaje, int fs_size, int block_size, t_log *logge
         return false;
     }
 
-    // Inicializar bitmap con todos los bloques libres (0s)
-    char *bitmap_data = mmap(NULL,bitmap_size, PROT_WRITE, );
-    if (bitmap_data == NULL)
+    int fildes = fileno(file);                // descriptor para MMap -> esto hace que al usar mmap me busque en memoria el archivo
+    if (ftruncate(fildes, bitmap_size) == -1) // se trunca al tamaño del bitmap
     {
-        log_error(logger, "Error al asignar memoria para bitmap");
+        log_error(logger, "Error al truncar bitmap");
         fclose(file);
         free(bitmap_path);
         return false;
     }
 
-    if (fwrite(bitmap_data, 1, bitmap_size, file) != (size_t)bitmap_size)
+    // se mapea en memoria
+    void *mapeo = mmap(0, bitmap_size, PROT_WRITE | PROT_READ, MAP_SHARED, fildes, 0);
+    if (mapeo == MAP_FAILED)
     {
-        log_error(logger, "Error al escribir bitmap inicial");
+        log_error(logger, "Error al mapear bitmap");
         fclose(file);
-        free(bitmap_data);
         free(bitmap_path);
         return false;
     }
 
+    // creo la estructura para los bloques de memoria
+    t_bitarray *manejador = bitarray_create_with_mode(mapeo, bitmap_size, LSB_FIRST);
+
+    // inicializar bitmap con todos los bloques libres (en 0) en memoria virtual
+    for (int i = 0; i < total_blocks; i++)
+    {
+        bitarray_clean_bit(manejador, i);
+    }
+
+    // sincroniza los datos -> guarda la info de memoria virtual a disco
+    msync(mapeo, bitmap_size, MS_SYNC);
+
+    bitarray_destroy(manejador);
+    munmap(mapeo, bitmap_size);
     fclose(file);
-    free(bitmap_data);
     free(bitmap_path);
 
     log_info(logger, "Bitmap creado: %d bloques, %d bytes", total_blocks, bitmap_size);
@@ -346,14 +361,6 @@ t_superblock *leer_superblock(char *punto_montaje, t_log *logger)
               superblock->fs_size, superblock->block_size);
 
     return superblock;
-}
-
-void destruir_superblock(t_superblock *superblock)
-{
-    if (superblock != NULL)
-    {
-        free(superblock);
-    }
 }
 
 // =================== FUNCIONES DE METADATA ===================

@@ -2,6 +2,7 @@
 #include "Include/storage_filesystem.h"
 #include "Include/Communication/storage_connection.h"
 #include "Include/Communication/storage_connection_handler.h"
+#include "Include/storage_filesystem_utils.h"
 #include <commons/log.h>
 #include <stdlib.h>
 
@@ -24,6 +25,13 @@ int main(int argc, char *argv[])
         log_error(logger, "Error al cargar la configuración del storage");
         log_destroy(logger);
         return EXIT_FAILURE;
+    }
+
+    // Crear superblock con valores por defecto (o verifica que existe)
+    if (!crear_superblock(config->punto_montaje, config))
+    {
+        log_error(logger, "Error al crear superblock");
+        return false;
     }
 
     // Inicializar filesystem según FRESH_START
