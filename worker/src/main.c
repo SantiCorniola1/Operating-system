@@ -1,9 +1,8 @@
 #include "Include/worker_config.h"
 #include "Include/Communication/worker_connection.h"
 #include "Include/Communication/worker_communication_handler.h"
-#include <commons/log.h>
-#include <stdlib.h>
-#include <pthread.h>
+#include "Include/Communication/worker_message_serialization.h"
+
 
 int main(int argc, char* argv[]) {
     // Validar argumentos según consigna: ./bin/worker [archivo_config] [ID Worker]
@@ -54,18 +53,20 @@ int main(int argc, char* argv[]) {
 
     log_debug(logger, "Worker %d inicializado correctamente", worker_id);
 
+    t_query_request* query_request;
+
     while (connections->socket_master != -1)
     {
-        // // Esperar query desde master
-        // if(deserialize_query(connections) != 0) {
-        //     log_error(logger, "Error al procesar query en Worker %d", worker_id);
-        //     break;
-        // }
-        // // Parsear archivo query
-        // if(query_parser(connections) != 0) {
-        //     log_error(logger, "Error al parsear query en Worker %d", worker_id);
-        //     break;
-        // }
+        // Esperar query desde master
+        if(deserialize_query(connections) != 0) {
+            log_error(logger, "Error al procesar query en Worker %d", worker_id);
+            break;
+        }
+        // Parsear archivo query
+        if(query_parser(connections) != 0) {
+            log_error(logger, "Error al parsear query en Worker %d", worker_id);
+            break;
+        }
 
     }
     

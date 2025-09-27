@@ -1,11 +1,7 @@
 #ifndef WORKER_CONFIG_H_
 #define WORKER_CONFIG_H_
 
-#include <stdlib.h>
-#include <stdio.h>
-#include <string.h>
-#include <commons/config.h>
-#include <commons/log.h>
+#include "Include/worker_main.h"
 
 typedef struct {
     char* ip_master;
@@ -21,10 +17,10 @@ typedef struct {
 
 typedef struct {
     int intruction;
-    char* param1;
-    char* param2;
-    char* param3;
-    char* param4;
+    char* param1 = NULL;
+    char* param2 = NULL;;
+    char* param3 = NULL;;
+    char* param4 = NULL;;
 } t_instruction;
 
 typedef enum
@@ -55,14 +51,14 @@ int init_config_worker(char* config_path, t_log* logger);
  * @param config Estructura de configuración a liberar
  */
 void destruir_config_worker();
-void config_ip_master(char* ip_master);
-void config_puerto_master(char* puerto_master);
-void config_ip_storage(char* ip_storage);
-void config_puerto_storage(char* puerto_storage);
+char* config_ip_master();
+char* config_puerto_master();
+char* config_ip_storage();
+char* config_puerto_storage();
 int config_tam_memoria();
 int config_retardo_memoria();
-void config_algoritmo_reemplazo(char* algoritmo_reemplazo);
-void config_path_queries(char* path_queries);
-void config_log_level(char* log_level);
+char* config_algoritmo_reemplazo();
+char* config_path_queries();
+char* config_log_level();
 
 #endif

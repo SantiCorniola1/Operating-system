@@ -205,21 +205,17 @@ void destruir_config_worker() {
     }
 }
 
-void config_ip_master(char* ip_master){
-    ip_master = malloc(strlen(config->ip_master) + 1);
-    strcpy(ip_master, config->ip_master);
+char* config_ip_master(){
+    return config->ip_master;
 }
-void config_puerto_master(char* puerto_master){
-    puerto_master = malloc(strlen(config->puerto_master) + 1);
-    strcpy(puerto_master, config->puerto_master);
+char* config_puerto_master(){
+    return config->puerto_master;
 }
-void config_ip_storage(char* ip_storage){
-    ip_storage = malloc(strlen(config->ip_storage) + 1);
-    strcpy(ip_storage, config->ip_storage);
+char* config_ip_storage(){
+    return config->ip_storage;
 }
-void config_puerto_storage(char* puerto_storage){
-    puerto_storage = malloc(strlen(config->puerto_storage) + 1);
-    strcpy(puerto_storage, config->puerto_storage);
+char* config_puerto_storage(){
+    return config->puerto_storage;
 }
 int config_tam_memoria(){
     return config->tam_memoria;
@@ -227,15 +223,12 @@ int config_tam_memoria(){
 int config_retardo_memoria(){
     return config->retardo_memoria;
 }
-void config_algoritmo_reemplazo(char* algoritmo_reemplazo){
-    algoritmo_reemplazo = malloc(strlen(config->algoritmo_reemplazo) + 1);
-    strcpy(algoritmo_reemplazo, config->algoritmo_reemplazo);
+char* config_algoritmo_reemplazo(){
+    return config->algoritmo_reemplazo;
 }
-void config_path_queries(char* path_queries){
-    path_queries = malloc(strlen(config->path_queries) + 1);
-    strcpy(path_queries, config->path_queries);
+char* config_path_queries(){
+    return config->path_queries;
 }
-void config_log_level(char* log_level){
-    log_level = malloc(strlen(config->log_level) + 1);
-    strcpy(log_level, config->log_level);
+char* config_log_level(){
+    return config->log_level;
 }

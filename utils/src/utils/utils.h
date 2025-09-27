@@ -25,10 +25,25 @@ typedef enum
     HANDSHAKEQC= 1,
     HANDSHAKEMASTER= 2,
     HANDSHAKEWORKER= 3,
-    HANDSHAKESTORAGE= 4
-    
+    HANDSHAKESTORAGE= 4,
+
+    // 
+    QUERY_REQUEST = 10
 
 } op_code_t;
+
+typedef struct
+{
+    uint32_t stream_size;
+    void *stream; // Payload
+
+} t_buffer;
+
+typedef struct
+{
+    op_code_t op_code; // Update to use op_code_t
+    t_buffer *buffer;
+} t_paquete;
 
 char *get_config(char *path, char *value, t_log *logger);
 //void *serialize_message(t_log *logger, void *mensaje, uint32_t data_size, op_code_t op_code, int socket_conexion);

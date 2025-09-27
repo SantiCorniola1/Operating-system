@@ -42,10 +42,8 @@ t_worker_connections* worker_init_connections(int worker_id, t_log* logger)
 
 int worker_connect_to_storage(int worker_id, t_log* logger)
 {
-    char* ip_storage;
-    config_ip_storage(ip_storage);
-    char* puerto_storage;
-    config_puerto_storage(puerto_storage);
+    char* ip_storage = config_ip_storage();
+    char* puerto_storage = config_puerto_storage();
     log_debug(logger, "Worker %d intentando conectar a Storage en %s:%s", worker_id, ip_storage, puerto_storage);
 
     // Crear socket cliente
@@ -68,10 +66,8 @@ int worker_connect_to_storage(int worker_id, t_log* logger)
 
 int worker_connect_to_master(int worker_id, t_log* logger)
 {
-    char* ip_master;
-    config_ip_master(ip_master);
-    char* puerto_master;
-    config_puerto_master(puerto_master);
+    char* ip_master = config_ip_master();
+    char* puerto_master = config_puerto_master();
 
     log_debug(logger, "Worker %d intentando conectar a Master en %s:%s", worker_id, ip_master, puerto_master);
 

@@ -1,20 +1,12 @@
 #ifndef WORKER_CONNECTION_H_
 #define WORKER_CONNECTION_H_
 
-#include <commons/log.h>
 #include <sys/socket.h>
 #include <netdb.h>
 #include <unistd.h>
-#include "utils/utils.h"
 #include "utils/Client/include/client_connection.h"
+#include "Include/worker_m ain.h"
 
-// Estructura para mantener las conexiones del worker
-typedef struct {
-    int socket_storage;
-    int socket_master;
-    int worker_id;
-    t_log* logger;
-} t_worker_connections;
 
 /**
  * @brief Inicializa las conexiones del worker
