@@ -15,28 +15,6 @@ typedef struct {
     char* log_level;
 } t_worker_config;
 
-typedef struct {
-    int intruction;
-    char* param1 = NULL;
-    char* param2 = NULL;;
-    char* param3 = NULL;;
-    char* param4 = NULL;;
-} t_instruction;
-
-typedef enum
-{
-    READ= 1,
-    WRITE= 2,
-    CREATE= 3,
-    DELETE= 4,
-    TRUNCATE= 5,
-    TAG= 6,
-    COMMIT= 7,
-    FLUSH= 8,
-    END= 9
-
-} inst_codes_t;
-
 
 /**
  * @brief Lee la configuración del worker desde el archivo de configuración

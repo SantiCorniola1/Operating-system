@@ -7,6 +7,7 @@
 #include <commons/config.h>
 #include <commons/log.h>
 #include <pthread.h>
+#include <commons/collections/dictionary.h>
 #include "utils/utils.h"
 
 // Estructura para mantener las conexiones del worker
@@ -24,6 +25,27 @@ typedef struct {
     int pc;
 } t_query_request;
 
+typedef struct {
+    int intruction;
+    char* param1;
+    char* param2;
+    char* param3;
+    char* param4;
+} t_instruction;
+
+typedef enum
+{
+    READ= 1,
+    WRITE= 2,
+    CREATE= 3,
+    DELETE= 4,
+    TRUNCATE= 5,
+    TAG= 6,
+    COMMIT= 7,
+    FLUSH= 8,
+    END= 9
+
+} inst_codes_t;
 
 
 

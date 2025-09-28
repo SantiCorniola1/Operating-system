@@ -55,10 +55,10 @@ int deserialize_query(t_query_request* query_request, t_worker_connections* conn
     memcpy(query_request->query_name, paquete->buffer->stream + sizeof(uint32_t), query_name_length);
     query_request->query_name[query_name_length] = '\0';
     
-    memcpy(&(query_request->PC), paquete->buffer->stream + sizeof(uint32_t) + query_name_length, sizeof(uint32_t));
+    memcpy(&(query_request->pc), paquete->buffer->stream + sizeof(uint32_t) + query_name_length, sizeof(uint32_t));
 
     // Creo el Path de la Query
-    size_t len = strlen(config->path_queries) 
+    size_t len = strlen(config_path_queries()) 
            + strlen(query_request->query_name) 
            + 2; // 1 para '/', 1 para '\0'
     char query_path[len];

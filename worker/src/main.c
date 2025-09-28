@@ -2,6 +2,7 @@
 #include "Include/Communication/worker_connection.h"
 #include "Include/Communication/worker_communication_handler.h"
 #include "Include/Communication/worker_message_serialization.h"
+#include "Include/Files/File_parser.h"
 
 
 int main(int argc, char* argv[]) {
@@ -38,36 +39,46 @@ int main(int argc, char* argv[]) {
     // TODO: Inicializar memoria interna según TAM_MEMORIA
     log_debug(logger, "Inicializando memoria interna de %d bytes", config_tam_memoria());
 
-    // Inicializar conexiones (Storage primero, luego Master según consigna)
-    t_worker_connections* connections = worker_init_connections(
-        worker_id,
-        logger
-    );
+    // // Inicializar conexiones (Storage primero, luego Master según consigna)
+    // t_worker_connections* connections = worker_init_connections(
+    //     worker_id,
+    //     logger
+    // );
 
-    if (connections == NULL) {
-        log_error(logger, "Error al inicializar conexiones del Worker %d", worker_id);
-        destruir_config_worker();
-        log_destroy(logger);
-        return EXIT_FAILURE;
-    }
+    // if (connections == NULL) {
+    //     log_error(logger, "Error al inicializar conexiones del Worker %d", worker_id);
+    //     destruir_config_worker();
+    //     log_destroy(logger);
+    //     return EXIT_FAILURE;
+    // }
 
     log_debug(logger, "Worker %d inicializado correctamente", worker_id);
 
     t_query_request* query_request;
 
-    while (connections->socket_master != -1)
+    t_dictionary* query_instructions = dictionary_create();
+
+    // Inicializar la estructura de la query
+    query_request = malloc(sizeof(t_query_request));
+    query_request->query_id = 1;
+    query_request->query_name = "query_ejemplo";
+    query_request->pc = 0;
+
+    int test = 1;
+    while (test < 2)//connections->socket_master != -1)
     {
         // Esperar query desde master
-        if(deserialize_query(connections) != 0) {
-            log_error(logger, "Error al procesar query en Worker %d", worker_id);
-            break;
-        }
+        // if(deserialize_query(query_request,connections) != 0) {
+        //     log_error(logger, "Error al procesar query en Worker %d", worker_id);
+        //     break;
+        // }
         // Parsear archivo query
-        if(query_parser(connections) != 0) {
+        if(parse_file(query_request, query_instructions) != 0) {
             log_error(logger, "Error al parsear query en Worker %d", worker_id);
             break;
         }
-
+    
+        test++;
     }
     
 
@@ -84,7 +95,7 @@ int main(int argc, char* argv[]) {
     log_debug(logger, "Worker %d listo para recibir queries del Master", worker_id);
 
     // Limpiar recursos
-    worker_close_connections(connections);
+    //worker_close_connections(connections);
     destruir_config_worker();
     log_destroy(logger);
 
