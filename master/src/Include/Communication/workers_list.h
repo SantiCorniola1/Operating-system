@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <commons/collections/list.h>
 #include "query_control_list.h"
+#include "../planificador.h"
 
 typedef struct {
     int id;
@@ -30,7 +31,7 @@ workers_conectados_t* find_available_worker();
 
 // Gestión de estados
 void set_worker_availability(int socket, bool available);
-void assign_query_to_worker(int worker_socket, int query_id);
+void assign_query_to_worker(workers_conectados_t* worker, int query_pid);
 void unassign_query_from_worker(int worker_socket);
 
 // Debugging

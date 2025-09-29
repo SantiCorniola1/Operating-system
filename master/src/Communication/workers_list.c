@@ -31,6 +31,7 @@ workers_conectados_t* add_to_workers_list(int socket,int id) {
     pthread_mutex_lock(&workers_mutex);
     list_add(workers_list, new_worker_entry);
     pthread_mutex_unlock(&workers_mutex);
+    sem_post_planificador();
     
     return new_worker_entry;
 }
@@ -161,12 +162,12 @@ void set_worker_availability(int id, bool available) {
     pthread_mutex_unlock(&workers_mutex);
 }
 
-void assign_query_to_worker(int worker_socket, int query_id) {
+void assign_query_to_worker(workers_conectados_t* worker, int query_pid) {
     pthread_mutex_lock(&workers_mutex);
     
-    workers_conectados_t* worker = find_worker_by_socket(worker_socket);
+   
     if (worker != NULL) {
-        worker->assigned_query = query_id;
+        worker->assigned_query = query_pid;
         worker->is_available = false;
     }
     

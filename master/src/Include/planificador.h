@@ -31,6 +31,7 @@ void add_to_exit_queue(querys_conectadas_t* pcb, t_log* logger);
 
 // Función principal del planificador
 void* short_term_scheduler_loop(void* void_args);
+void sem_post_planificador();
 
 // Variables externas
 extern sem_t planificador_sem;

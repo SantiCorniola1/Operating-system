@@ -91,6 +91,17 @@ void add_to_ready_queue(querys_conectadas_t *pcb,t_log *logger)
     queue_push(READY_queue, pcb);
     pthread_mutex_unlock(&mutex_ready);
     log_debug(logger, "PID: %i agregado a la cola READY.", pcb->pid);
+    sem_post_planificador();
+    
+}
+
+void add_to_ready_queue_without_post(querys_conectadas_t *pcb,t_log *logger)
+{
+    pthread_mutex_lock(&mutex_ready);
+    queue_push(READY_queue, pcb);
+    pthread_mutex_unlock(&mutex_ready);
+    log_debug(logger, "PID: %i agregado a la cola READY.", pcb->pid);
+   
     
 }
 
@@ -186,8 +197,8 @@ static bool can_execute_query(querys_conectadas_t* query, t_log* logger) {
 // Función para ejecutar una query en un worker
 static void execute_query(querys_conectadas_t* query, t_log* logger) {
     workers_conectados_t* worker = find_available_worker();
-    if (worker) {
-        assign_query_to_worker(worker->socket, query->pid);
+    if (worker!=NULL) {
+        assign_query_to_worker(worker, query->pid);
         query->socket_worker_asociado = worker->socket;
         add_to_exec_queue(query, logger);
         log_info(logger, "Query PID %d asignada al worker %d", query->pid, worker->id);
@@ -228,12 +239,16 @@ void process_ready_queue(const char* algoritmo, t_log* logger) {
         log_debug(logger, "No hay procesos para ejecutar en READY");
         return;
     }
+    printf("Proceso seleccionado PID %d con prioridad %d\n", next_process->pid, next_process->prioridad);
 
     if (can_execute_query(next_process, logger)) {
+        printf("Ejecutando proceso PID %d\n", next_process->pid);
         execute_query(next_process, logger);
     } else {
         // Si no se puede ejecutar, devolver a READY
-        add_to_ready_queue(next_process, logger);
+        printf("No se puede ejecutar proceso PID %d, devolviendo a READY\n", next_process->pid);
+        add_to_ready_queue_without_post(next_process, logger);
+        
     }
 }
 
@@ -270,6 +285,9 @@ void *short_term_scheduler_loop(void *void_args) {
 }
 
 
+void sem_post_planificador() {
+    sem_post(&planificador_sem);
+}
 
 
 
