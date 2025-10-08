@@ -8,6 +8,9 @@
 #include <commons/log.h>
 #include <pthread.h>
 #include <commons/collections/dictionary.h>
+#include <sys/socket.h>
+#include <netdb.h>
+#include <unistd.h>
 #include "utils/utils.h"
 
 // Estructura para mantener las conexiones del worker
@@ -26,7 +29,7 @@ typedef struct {
 } t_query_request;
 
 typedef struct {
-    int intruction;
+    int instruction;
     char* param1;
     char* param2;
     char* param3;

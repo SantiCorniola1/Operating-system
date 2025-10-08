@@ -1,9 +1,7 @@
 #ifndef WORKER_CONNECTION_H_
 #define WORKER_CONNECTION_H_
 
-#include <sys/socket.h>
-#include <netdb.h>
-#include <unistd.h>
+
 #include "utils/Client/include/client_connection.h"
 #include "Include/worker_main.h"
 

@@ -4,10 +4,8 @@ int map_instruction_code(const char* code_str);
 
 int parse_file(t_query_request* query_request, t_dictionary* query_instructions) {
 
-    // Creo el Path de la Query
-    size_t len = strlen(config_path_queries()) 
-           + strlen(query_request->query_name) 
-           + 2; // 1 para '/', 1 para '\0'
+    // Armo el path
+    size_t len = strlen(config_path_queries()) + strlen(query_request->query_name) + 2;
     char query_path[len];
     snprintf(query_path, sizeof(query_path), "%s/%s", config_path_queries(), query_request->query_name);
 
@@ -22,37 +20,46 @@ int parse_file(t_query_request* query_request, t_dictionary* query_instructions)
 
     while (fgets(line, sizeof(line), file)) {
         line_number++;
-        // Eliminar el salto de línea al final
-        line[strcspn(line, "\n")] = 0;
 
-        // Dividir la línea en tokens con el delimitador espacio y el dos puntos
+        // Saco el \n final si está
+        line[strcspn(line, "\n")] = '\0';
+
+        // Tokenizo
         char* token = strtok(line, " ");
         if (token == NULL) {
-            continue; // Línea vacía
+            continue;
         }
 
-        t_instruction* instruction = malloc(sizeof(t_instruction));
-        instruction->intruction = map_instruction_code(token);
-        instruction->param1 = strtok(NULL, " :");
-        instruction->param2 = strtok(NULL, " ");
-        instruction->param3 = strtok(NULL, " ");
-        instruction->param4 = strtok(NULL, " ");
+        // Reservo e inicializo en cero por si faltan params
+        t_instruction* instruction = calloc(1, sizeof(t_instruction));
 
-        // Guardar la instrucción en el diccionario con el numero de linea como clave
-        snprintf((char[12]){0}, 12, "%d", line_number);
-        dictionary_put(query_instructions, (char[12]){0}, instruction);
-        printf("Instrucción parseada: Instrucción %d, 1er Parametro %s, 2do Parametro %s, 3er Parametro %s, 4to Parametro %s\n",
-            instruction->intruction, 
-            instruction->param1 ? instruction->param1 : "NULL",
-            instruction->param2 ? instruction->param2 : "NULL",
-            instruction->param3 ? instruction->param3 : "NULL",
-            instruction->param4 ? instruction->param4 : "NULL"
-        );
+        instruction->instruction = map_instruction_code(token);  
+
+        // IMPORTANTE: duplicar cada token (strdup) para que no apunte a 'line'
+        char* p1 = strtok(NULL, " :");
+        char* p2 = strtok(NULL, " ");
+        char* p3 = strtok(NULL, " ");
+        char* p4 = strtok(NULL, " ");
+
+        instruction->param1 = p1 ? strdup(p1) : NULL;
+        instruction->param2 = p2 ? strdup(p2) : NULL;
+        instruction->param3 = p3 ? strdup(p3) : NULL;
+        instruction->param4 = p4 ? strdup(p4) : NULL;
+
+        // Clave del diccionario
+        char key[12];
+        snprintf(key, sizeof(key), "%d", line_number);
+
+        // Según la lib de diccionario que uses:
+        // - Si NO copia la clave internamente, hacé strdup(key).
+        // - Si SÍ la copia, podés pasar key directamente.
+        dictionary_put(query_instructions, strdup(key), instruction);
     }
 
     fclose(file);
     return EXIT_SUCCESS;
 }
+
 
 
 int map_instruction_code(const char* code_str) {

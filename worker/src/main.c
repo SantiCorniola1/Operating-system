@@ -3,7 +3,7 @@
 #include "Include/Communication/worker_communication_handler.h"
 #include "Include/Communication/worker_message_serialization.h"
 #include "Include/Files/File_parser.h"
-
+#include "Include/Files/query_functions.h"
 
 int main(int argc, char* argv[]) {
     // Validar argumentos según consigna: ./bin/worker [archivo_config] [ID Worker]
@@ -64,8 +64,8 @@ int main(int argc, char* argv[]) {
     query_request->query_name = "query_ejemplo";
     query_request->pc = 0;
 
-    int test = 1;
-    while (test < 2)//connections->socket_master != -1)
+    int PCtest = 1; // Emula el PC
+    while (PCtest < 2)//connections->socket_master != -1)
     {
         // Esperar query desde master
         // if(deserialize_query(query_request,connections) != 0) {
@@ -77,8 +77,25 @@ int main(int argc, char* argv[]) {
             log_error(logger, "Error al parsear query en Worker %d", worker_id);
             break;
         }
-    
-        test++;
+
+        while (PCtest < 4)
+        {
+            // Obtengo la clave del diccionario como string
+            char key[12];
+            snprintf(key, sizeof(key), "%d", PCtest);
+            t_instruction* instruction = dictionary_get(query_instructions, key);
+            if (instruction == NULL) {
+                log_info(logger, "No hay más instrucciones para ejecutar en la query %s", query_request->query_name);
+                
+            }
+            if(process_instruction(instruction, NULL) != 0) {
+                log_error(logger, "Error al procesar instrucción en Worker %d", worker_id);
+                break;
+            }
+            PCtest++;
+        }
+        
+        
     }
     
 
