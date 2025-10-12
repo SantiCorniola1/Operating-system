@@ -25,7 +25,8 @@ int storage_handle_clients(t_log *logger, int socket_servidor)
     {
         pthread_t thread;
         t_conexion_args *args = malloc(sizeof(t_conexion_args));
-        if (args == NULL) {
+        if (args == NULL)
+        {
             log_error(logger, "Error al asignar memoria para argumentos de conexión");
             close(socket_conexion);
             return 0;
@@ -34,7 +35,8 @@ int storage_handle_clients(t_log *logger, int socket_servidor)
         args->logger = logger;
         args->socket_conexion = socket_conexion;
 
-        if (pthread_create(&thread, NULL, (void *)storage_process_connections, (void *)args) != 0) {
+        if (pthread_create(&thread, NULL, (void *)storage_process_connections, (void *)args) != 0)
+        {
             log_error(logger, "Error al crear hilo para worker");
             free(args);
             close(socket_conexion);

@@ -1,13 +1,17 @@
 #include "Include/storage_config.h"
+#include "Include/storage_filesystem.h"
 #include "Include/Communication/storage_connection.h"
 #include "Include/Communication/storage_connection_handler.h"
+#include "Include/storage_filesystem_utils.h"
 #include <commons/log.h>
 #include <stdlib.h>
 
-int main(int argc, char* argv[]) {
+int main(int argc, char *argv[])
+{
     // Crear logger
-    t_log* logger = log_create("Storage.log", "Storage", 1, LOG_LEVEL_TRACE);
-    if (logger == NULL) {
+    t_log *logger = log_create("Storage.log", "Storage", 1, LOG_LEVEL_TRACE);
+    if (logger == NULL)
+    {
         perror("Error al crear el logger");
         return EXIT_FAILURE;
     }
@@ -15,20 +19,36 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Iniciando módulo Storage");
 
     // Cargar configuración
-    t_storage_config* config = leer_config_storage("src/Config/storage.config", logger);
-    if (config == NULL) {
+    t_storage_config *config = leer_config_storage("src/Config/storage.config", logger);
+    if (config == NULL)
+    {
         log_error(logger, "Error al cargar la configuración del storage");
         log_destroy(logger);
         return EXIT_FAILURE;
     }
 
-    // TODO: Inicializar filesystem según FRESH_START
-    // TODO: Crear estructuras del filesystem (superblock, bitmap, etc.)
-    log_info(logger, "Inicializando filesystem en: %s", config->punto_montaje);
+    // Crear superblock con valores por defecto (o verifica que existe)
+    if (!crear_superblock(config->punto_montaje, config))
+    {
+        log_error(logger, "Error al crear superblock");
+        return false;
+    }
+
+    // Inicializar filesystem según FRESH_START
+    if (!inicializar_filesystem(config, logger))
+    {
+        log_error(logger, "Error al inicializar filesystem");
+        destruir_config_storage(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
+    log_info(logger, "Filesystem inicializado correctamente en: %s", config->punto_montaje);
 
     // Crear servidor para workers
     int socket_storage = create_server_socket(config->puerto_escucha, logger);
-    if (socket_storage == -1) {
+    if (socket_storage == -1)
+    {
         log_error(logger, "Error al crear servidor de storage");
         destruir_config_storage(config);
         log_destroy(logger);
@@ -39,7 +59,8 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Esperando conexiones de Workers...");
 
     // Loop principal para atender workers
-    while (storage_handle_clients(logger, socket_storage)) {
+    while (storage_handle_clients(logger, socket_storage))
+    {
         // Continuar atendiendo clientes
     }
 
