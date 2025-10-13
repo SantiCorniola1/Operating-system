@@ -17,9 +17,11 @@ void master_process_connections(void *args)
         // Log para diagnosticar qué datos se están recibiendo
         log_debug(logger, "[DEBUG] Master esperando op_code en socket %d", socket_conexion);
 
+        
         if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0)
         {
             log_error(logger, "Error al recibir el mensaje del cliente en socket %d, desconectando...", socket_conexion);
+            handle_disconnection(socket_conexion, logger);
             break;
         }
 
@@ -144,4 +146,49 @@ int master_handle_worker_handshake(t_log *logger, int socket_conexion)
 
     log_debug(logger, "Handshake con Worker completado");
     return 0;
+}
+
+
+void handle_disconnection(int socket_conexion, t_log* logger) {
+    // Primero, verificar si es un Worker
+    workers_conectados_t* worker = find_worker_by_socket(socket_conexion);
+    if (worker != NULL) {
+        log_info(logger, "Desconexión de Worker ID %d en socket %d", worker->id, socket_conexion);
+        querys_conectadas_t* query = worker->assigned_query != -1 ? find_query_by_pid(worker->assigned_query) : NULL;
+        if (query != NULL) {
+            // La query estaba en ejecución, moverla a EXIT
+            remove_from_EXEC_list_by_pid(query->pid, logger);
+            add_to_exit_queue(query, logger);
+            //TODO: se notificará al Query Control correspondiente.
+            log_debug(logger, "Query PID %d removida de EXEC y agregada a EXIT", query->pid);
+        }
+        
+        
+        remove_worker_by_socket(socket_conexion);
+        print_workers_list(logger);
+        return;
+    }
+
+    // Si no es un Worker, verificar si es un Query Control
+    querys_conectadas_t* query = find_query_by_socket(socket_conexion);
+    if (query != NULL) {
+        log_info(logger, "Desconexión de Query Control PID %d en socket %d", query->pid, socket_conexion);
+        if(is_query_in_ready_list(query->pid)){
+            remove_from_READY_list_by_pid(query->pid, logger);
+            add_to_exit_queue(query, logger);
+            log_debug(logger, "Query PID %d removida de READY y agregada a EXIT", query->pid);
+        }
+        else if(is_query_in_exec_list(query->pid)) {
+            remove_from_EXEC_list_by_pid(query->pid, logger);
+            //notificar al worker que ejecute la query que hubo un error y libere el worker y despues de eso hacer el add to exit queue capaz esto hacerlo en un case
+            add_to_exit_queue(query, logger);
+            log_debug(logger, "Query PID %d removida de EXEC y agregada a EXIT", query->pid);
+        }
+
+
+        print_query_control_connected_list(logger);
+        return;
+    }
+
+    log_warning(logger, "Desconexión en socket %d que no corresponde a Worker ni Query Control conocidos", socket_conexion);
 }

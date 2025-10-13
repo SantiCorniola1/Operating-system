@@ -74,3 +74,33 @@ void print_query_control_connected_list(t_log* logger) {
 
     pthread_mutex_unlock(&m_query_control);
 }
+
+querys_conectadas_t* find_query_by_socket(int socket) {
+    pthread_mutex_lock(&m_query_control);
+
+    for (int i = 0; i < list_size(query_control_connected_list); i++) {
+        querys_conectadas_t* query = list_get(query_control_connected_list, i);
+        if (query->query_socket == socket) {
+            pthread_mutex_unlock(&m_query_control);
+            return query;
+        }
+    }
+    
+    pthread_mutex_unlock(&m_query_control);
+    return NULL;
+}
+
+querys_conectadas_t* find_query_by_pid(int pid) {
+    pthread_mutex_lock(&m_query_control);
+
+    for (int i = 0; i < list_size(query_control_connected_list); i++) {
+        querys_conectadas_t* query = list_get(query_control_connected_list, i);
+        if (query->pid == pid) {
+            pthread_mutex_unlock(&m_query_control);
+            return query;
+        }
+    }
+    
+    pthread_mutex_unlock(&m_query_control);
+    return NULL;
+}

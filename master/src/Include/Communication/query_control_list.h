@@ -22,6 +22,7 @@ typedef struct
 void init_query_control_connected_list();
 querys_conectadas_t* add_to_query_control_connected_list(int socket, int prioridad, char* query_path) ;
 void print_query_control_connected_list(t_log* logger);
-
+querys_conectadas_t* find_query_by_socket(int socket);
+querys_conectadas_t* find_query_by_pid(int pid);
 
 #endif  // QUERY_CONTROL_LIST_H_

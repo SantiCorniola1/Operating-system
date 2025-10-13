@@ -106,6 +106,32 @@ void add_to_READY_list_without_post(querys_conectadas_t *pcb,t_log *logger)
     
 }
 
+bool is_query_in_ready_list(int pid) {
+    pthread_mutex_lock(&mutex_ready);
+    for (int i = 0; i < list_size(READY_list); i++) {
+        querys_conectadas_t* pcb = list_get(READY_list, i);
+        if (pcb->pid == pid) {
+            pthread_mutex_unlock(&mutex_ready);
+            return true;
+        }
+    }
+    pthread_mutex_unlock(&mutex_ready);
+    return false;
+}
+
+bool is_query_in_exec_list(int pid) {
+    pthread_mutex_lock(&mutex_exec);
+    for (int i = 0; i < list_size(EXEC_list); i++) {
+        querys_conectadas_t* pcb = list_get(EXEC_list, i);
+        if (pcb->pid == pid) {
+            pthread_mutex_unlock(&mutex_exec);
+            return true;
+        }
+    }
+    pthread_mutex_unlock(&mutex_exec);
+    return false;
+}
+
 void add_to_EXEC_list(querys_conectadas_t *pcb,t_log *logger  )
 {
     pthread_mutex_lock(&mutex_exec);
@@ -152,6 +178,22 @@ querys_conectadas_t* remove_from_READY_list_by_pid(int pid, t_log* logger) {
     return NULL;
 }
 
+
+querys_conectadas_t* remove_from_EXEC_list_by_pid(int pid, t_log* logger) {
+    pthread_mutex_lock(&mutex_exec);
+    for (int i = 0; i < list_size(EXEC_list); i++) {
+        querys_conectadas_t* pcb = list_get(EXEC_list, i);
+        if (pcb->pid == pid) {
+            list_remove(EXEC_list, i);
+            pthread_mutex_unlock(&mutex_exec);
+            log_debug(logger, "PID: %i removido de la cola EXEC.", pid);
+            return pcb;
+        }
+    }
+    pthread_mutex_unlock(&mutex_exec);
+    log_warning(logger, "PID: %i no encontrado en la cola EXEC.", pid);
+    return NULL;
+}
 
 
 
