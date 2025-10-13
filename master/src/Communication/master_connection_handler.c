@@ -107,7 +107,7 @@ log_debug(logger, "Handshake Query Control - query_size: %i, query_path: %s, pri
 
 querys_conectadas_t* new_query = add_to_query_control_connected_list(socket_conexion, prioridad, query_path);
 printf("New Query added with PID %d\n", new_query->pid);
-add_to_ready_queue(new_query, logger);
+add_to_READY_list(new_query, logger);
 print_query_control_connected_list(logger);
 
 // Ahora podés trabajar con query_path y prioridad

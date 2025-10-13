@@ -12,6 +12,7 @@
 #include "../Include/Communication/workers_list.h"
 #include "../Include/master_config.h"
 #include <commons/collections/queue.h>
+#include <commons/collections/list.h>
 
 // Estructura para los argumentos del planificador
 typedef struct {
@@ -25,8 +26,8 @@ void initialize_state_queues_and_mutexes(t_log* logger);
 void destroy_state_queues_and_mutexes(t_log* logger);
 
 // Funciones de manejo de colas
-void add_to_ready_queue(querys_conectadas_t* pcb, t_log* logger);
-void add_to_exec_queue(querys_conectadas_t* pcb, t_log* logger);
+void add_to_READY_list(querys_conectadas_t* pcb, t_log* logger);
+void add_to_EXEC_list(querys_conectadas_t* pcb, t_log* logger);
 void add_to_exit_queue(querys_conectadas_t* pcb, t_log* logger);
 
 // Función principal del planificador
