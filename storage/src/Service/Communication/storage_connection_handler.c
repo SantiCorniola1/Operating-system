@@ -119,34 +119,34 @@ int storage_handle_filesystem_operation(t_worker_info *worker_info, op_code_t op
 
     log_debug(logger, "Procesando operación del filesystem %d para Worker %d", op_code, worker_id);
 
-    switch (op_code) //recordar agregar por cada acceso a bloque Sleep(config.retardo_acceso_bloque);
+    switch (op_code) // recordar agregar por cada acceso a bloque Sleep(config.retardo_acceso_bloque);
     {
     case CREATE_FILE:
-     //agergar : Sleep(config.retardo_operacion);
-            handle_create_file(worker_info, logger);
-            break;
+        // agergar : Sleep(config.retardo_operacion);
+        handle_create_file(worker_info, logger);
+        break;
 
     case TRUNCATE_FILE:
-        //agergar : Sleep(config.retardo_operacion);
+        // agergar : Sleep(config.retardo_operacion);
         break;
 
     case WRITE_BLOCK:
-        //agergar : Sleep(config.retardo_operacion);
+        // agergar : Sleep(config.retardo_operacion);
         break;
 
     case READ_BLOCK:
-        //agergar : Sleep(config.retardo_operacion);
+        // agergar : Sleep(config.retardo_operacion);
         break;
 
     case TAG_FILE:
-        //agergar : Sleep(config.retardo_operacion);
+        // agergar : Sleep(config.retardo_operacion);
         break;
 
     case COMMIT_TAG:
-        //agergar : Sleep(config.retardo_operacion);
+        // agergar : Sleep(config.retardo_operacion);
         break;
     case DELETE_TAG:
-        //agergar : Sleep(config.retardo_operacion);
+        // agergar : Sleep(config.retardo_operacion);
         break;
 
     default:
@@ -171,8 +171,7 @@ void storage_handle_worker_disconnect(t_log *logger, int worker_id, int socket_c
     log_debug(logger, "Conexión cerrada para Worker %d (socket %d)", worker_id, socket_conexion);
 }
 
-
-//recv para usar mas facil
+// recv para usar mas facil
 int recv_int(int socket)
 {
     int value;
@@ -183,7 +182,7 @@ int recv_int(int socket)
     return value;
 }
 
-//ya lee el int antes
+// ya lee el int antes
 char *recv_string(int socket)
 {
     int size = recv_int(socket);
@@ -202,41 +201,67 @@ char *recv_string(int socket)
     return buffer;
 }
 
-//logica para manejar los case
- 
+// logica para manejar los case
+
 // funcion para crear file
 void handle_create_file(t_worker_info *worker_info, t_log *logger)
 {
     char *file_tag = recv_string(worker_info->socket_conexion);
-        if (file_tag == NULL)
-        {
-            log_error(logger, "Error en la informacion enviada por el worker: %d", worker_info.worker_id);
-            return;
-        }
-        
-        file_info info = separar_file_tag(file_tag);
-        
-        free(file_tag);
+    if (file_tag == NULL)
+    {
+        log_error(logger, "Error en la informacion (file:tag) enviada por el worker: %d", worker_info->worker_id);
+        return;
+    }
 
-        char *nombre_file = info.file;
-        char *tag = info.tag;
+    file_info info = separar_file_tag(file_tag);
+
+    free(file_tag);
+
+    char *nombre_file = info.file;
+    char *tag = info.tag;
 
     int result = 0; // modificar porque no se que espera el worker, cuando respondan lo cambio por char * si hace falta
-        if (!crear_sub_file(info.file, info.tag, logger))
-        {
-            log_error(logger, "Error creando File %s:%s", info.file, info.tag);
-            result = 0; // fallo
-        }
-        else
-        {
-            log_info(logger, "##<QUERY_ID> - File Creado %s:%s", info.file, info.tag);
-            result = 1; // éxito
-        }
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
+    if (!crear_sub_file(info.file, info.tag, logger))
+    {
+        log_error(logger, "Error creando File %s:%s", info.file, info.tag);
+        result = 0; // fallo
+    }
+    else
+    {
+        log_info(logger, "##<QUERY_ID> - File Creado %s:%s", info.file, info.tag);
+        result = 1; // éxito
+    }
+    send(worker_info->socket_conexion, &result, sizeof(int), 0);
 
-        free(nombre_file);
-        free(tag);
+    free(nombre_file);
+    free(tag);
 }
 
- 
- 
+void truncate_file(t_worker_info *worker_info, t_log *logger)
+{
+    // se recibe el file:tag
+    char *file_tag = recv_string(worker_info->socket_conexion);
+    if (file_tag == NULL)
+    {
+        log_error(logger, "Error en la informacion (file:tag) enviada por el worker: %d", worker_info->worker_id);
+        return;
+    }
+
+    file_info info = separar_file_tag(file_tag);
+
+    free(file_tag);
+
+    char *nombre_file = info.file;
+    char *tag = info.tag;
+
+    // se recibe tamanio a truncar
+    int tamanio_nuevo = recv_int(worker_info->socket_conexion);
+    if (tamanio_nuevo == -1)
+    {
+        log_error(logger, "Error en la informacion (tamanio) enviada por el worker: %d", worker_info->worker_id);
+        return;
+    }
+
+        free(nombre_file);
+    free(tag);
+}

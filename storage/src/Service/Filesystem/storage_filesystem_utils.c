@@ -259,7 +259,7 @@ bool crear_archivo_inicial(char *punto_montaje, int block_size, t_log *logger)
     }
 
     // Escribir metadata inicial con un bloque
-    fprintf(file, "TAMANIO=%d\n", block_size);
+    fprintf(file, "TAMAÑO=%d\n", block_size);
     fprintf(file, "BLOCKS=[0]\n");
     fprintf(file, "ESTADO=COMMITED\n");
 
@@ -375,22 +375,23 @@ t_superblock *leer_superblock(char *punto_montaje, t_log *logger)
     return superblock;
 }
 
-bool crear_sub_file(char *nombre_file, char *tag_file, t_log *logger)
+bool crear_sub_file(char *punto_montaje, char *nombre_file, char *tag_file, t_log *logger)
 {
 
     // crea directorio , retorna false si ya existe
-    char *sub_file = string_from_format("%s/%s", FILES_DIR, nombre_file);
+    char *sub_file = string_from_format("%s/%s/%s", punto_montaje, FILES_DIR, nombre_file);
     if (mkdir(sub_file, 0755) == -1)
     {
-        if (errno == EEXIST) {
-        log_error(logger, "El File %s ya existe", sub_file);
-        
-    } else {
-        log_error(logger, "Error al crear directorio del File %s: %s", sub_file, strerror(errno));
-        
-    }
-    free(sub_file);
-    return false;
+        if (errno == EEXIST)
+        {
+            log_error(logger, "El File %s ya existe", sub_file);
+        }
+        else
+        {
+            log_error(logger, "Error al crear directorio del File %s: %s", sub_file, strerror(errno));
+        }
+        free(sub_file);
+        return false;
     }
 
     // crea directorio del tag
@@ -817,44 +818,56 @@ file_info separar_file_tag(char *string)
     int tamanio_tag = 0;
 
     bool caracter_encontrado = false;
-    int i=0;
+    int i = 0;
 
-    while(string[i] != '\0')
+    while (string[i] != '\0')
     {
-        if(string[i] == ':') {
+        if (string[i] == ':')
+        {
             caracter_encontrado = true;
-        } else if(!caracter_encontrado)
+        }
+        else if (!caracter_encontrado)
         {
             tamanio_file++;
         }
-        else{
+        else
+        {
             tamanio_tag++;
         }
         i++;
     }
 
-    info.file = malloc(tamanio_file+1);
-    info.tag = malloc(tamanio_tag+1);
+    info.file = malloc(tamanio_file + 1);
+    info.tag = malloc(tamanio_tag + 1);
 
     int j_file = 0;
     int j_tag = 0;
     caracter_encontrado = false;
     i = 0;
 
-      while (string[i] != '\0') {
-        if (string[i] == ':') {
+    while (string[i] != '\0')
+    {
+        if (string[i] == ':')
+        {
             caracter_encontrado = true;
-        } else if (!caracter_encontrado) {
+        }
+        else if (!caracter_encontrado)
+        {
             info.file[j_file++] = string[i];
-        } else {
+        }
+        else
+        {
             info.tag[j_tag++] = string[i];
         }
         i++;
     }
 
-
     info.file[j_file] = '\0';
     info.tag[j_tag] = '\0';
 
-    return info;    
+    return info;
 }
+
+/*int retornar_cant_bloques_file(char *punto_montaje, char *nombre_file, char *nombre_tag)
+{
+}*/
