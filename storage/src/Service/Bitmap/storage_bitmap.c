@@ -130,7 +130,7 @@ bool marcar_bloque_libre(char *punto_montaje, int bloque_numero, int fs_size, in
 
     t_bitarray *bitmap = bitarray_create_with_mode(mapeo, file_size, LSB_FIRST);
 
-    bitarray_set_bit(bitmap, bloque_numero);
+    bitarray_clean_bit(bitmap, bloque_numero);
 
     msync(mapeo, file_size, MS_SYNC);
 

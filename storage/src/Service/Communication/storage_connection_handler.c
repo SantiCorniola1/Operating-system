@@ -1,4 +1,5 @@
 #include "../../Include/Communication/storage_connection_handler.h"
+#include "../../Include/storage_filesystem_utils.h"
 
 // Variable global para contar workers conectados (thread-safe con mutex)
 static int workers_conectados = 0;
@@ -16,6 +17,7 @@ void storage_process_connections(void *args)
     op_code_t op_code;
     int worker_id = -1;              // Inicializar worker_id
     t_worker_info worker_info = {0}; // Inicializar estructura
+    bool hand_shake_realizado = false;
 
     while (socket_conexion != -1)
     {
@@ -117,22 +119,39 @@ int storage_handle_filesystem_operation(t_worker_info *worker_info, op_code_t op
 
     log_debug(logger, "Procesando operación del filesystem %d para Worker %d", op_code, worker_id);
 
-    // TODO: Implementar operaciones específicas del filesystem
-    switch (op_code)
+    switch (op_code) //recordar agregar por cada acceso a bloque Sleep(config.retardo_acceso_bloque);
     {
-    case HANDSHAKEWORKER:
-        // Ya manejado en handshake
+    case CREATE_FILE:
+     //agergar : Sleep(config.retardo_operacion);
+            handle_create_file(worker_info, logger);
+            break;
+
+    case TRUNCATE_FILE:
+        //agergar : Sleep(config.retardo_operacion);
         break;
+
+    case WRITE_BLOCK:
+        //agergar : Sleep(config.retardo_operacion);
+        break;
+
+    case READ_BLOCK:
+        //agergar : Sleep(config.retardo_operacion);
+        break;
+
+    case TAG_FILE:
+        //agergar : Sleep(config.retardo_operacion);
+        break;
+
+    case COMMIT_TAG:
+        //agergar : Sleep(config.retardo_operacion);
+        break;
+    case DELETE_TAG:
+        //agergar : Sleep(config.retardo_operacion);
+        break;
+
     default:
-        log_warning(logger, "Operación del filesystem no implementada: %d", op_code);
-        // TODO: Implementar operaciones:
-        // - CREATE_FILE
-        // - TRUNCATE_FILE
-        // - WRITE_BLOCK
-        // - READ_BLOCK
-        // - TAG_FILE
-        // - COMMIT_FILE
-        // - DELETE_FILE
+        log_warning(logger, "Operación del filesystem no reconocida: %d", op_code);
+
         break;
     }
 
@@ -151,3 +170,73 @@ void storage_handle_worker_disconnect(t_log *logger, int worker_id, int socket_c
     close(socket_conexion);
     log_debug(logger, "Conexión cerrada para Worker %d (socket %d)", worker_id, socket_conexion);
 }
+
+
+//recv para usar mas facil
+int recv_int(int socket)
+{
+    int value;
+    if (recv(socket, &value, sizeof(int), MSG_WAITALL) <= 0)
+    {
+        return -1; // Error o desconexión
+    }
+    return value;
+}
+
+//ya lee el int antes
+char *recv_string(int socket)
+{
+    int size = recv_int(socket);
+    if (size <= 0)
+    {
+        return NULL;
+    }
+
+    char *buffer = malloc(size);
+    if (recv(socket, buffer, size, MSG_WAITALL) <= 0)
+    {
+        free(buffer);
+        return NULL;
+    }
+
+    return buffer;
+}
+
+//logica para manejar los case
+ 
+// funcion para crear file
+void handle_create_file(t_worker_info *worker_info, t_log *logger)
+{
+    char *file_tag = recv_string(worker_info->socket_conexion);
+        if (file_tag == NULL)
+        {
+            log_error(logger, "Error en la informacion enviada por el worker: %d", worker_info.worker_id);
+            return;
+        }
+        
+        file_info info = separar_file_tag(file_tag);
+        
+        free(file_tag);
+
+        char *nombre_file = info.file;
+        char *tag = info.tag;
+
+    int result = 0; // modificar porque no se que espera el worker, cuando respondan lo cambio por char * si hace falta
+        if (!crear_sub_file(info.file, info.tag, logger))
+        {
+            log_error(logger, "Error creando File %s:%s", info.file, info.tag);
+            result = 0; // fallo
+        }
+        else
+        {
+            log_info(logger, "##<QUERY_ID> - File Creado %s:%s", info.file, info.tag);
+            result = 1; // éxito
+        }
+        send(worker_info->socket_conexion, &result, sizeof(int), 0);
+
+        free(nombre_file);
+        free(tag);
+}
+
+ 
+ 
