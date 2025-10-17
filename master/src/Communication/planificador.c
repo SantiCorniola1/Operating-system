@@ -90,6 +90,7 @@ void add_to_READY_list(querys_conectadas_t *pcb,t_log *logger)
 {
     pthread_mutex_lock(&mutex_ready);
     list_add(READY_list, pcb);
+    clock_gettime(CLOCK_MONOTONIC, &pcb->ready_last_ts);
     pthread_mutex_unlock(&mutex_ready);
     log_debug(logger, "PID: %i agregado a la cola READY.", pcb->pid);
     sem_post(&planificador_sem);
@@ -103,34 +104,8 @@ void add_to_READY_list_without_post(querys_conectadas_t *pcb,t_log *logger)
     pthread_mutex_unlock(&mutex_ready);
     log_debug(logger, "PID: %i agregado a la cola READY.", pcb->pid);
    
-    
 }
 
-bool is_query_in_ready_list(int pid) {
-    pthread_mutex_lock(&mutex_ready);
-    for (int i = 0; i < list_size(READY_list); i++) {
-        querys_conectadas_t* pcb = list_get(READY_list, i);
-        if (pcb->pid == pid) {
-            pthread_mutex_unlock(&mutex_ready);
-            return true;
-        }
-    }
-    pthread_mutex_unlock(&mutex_ready);
-    return false;
-}
-
-bool is_query_in_exec_list(int pid) {
-    pthread_mutex_lock(&mutex_exec);
-    for (int i = 0; i < list_size(EXEC_list); i++) {
-        querys_conectadas_t* pcb = list_get(EXEC_list, i);
-        if (pcb->pid == pid) {
-            pthread_mutex_unlock(&mutex_exec);
-            return true;
-        }
-    }
-    pthread_mutex_unlock(&mutex_exec);
-    return false;
-}
 
 void add_to_EXEC_list(querys_conectadas_t *pcb,t_log *logger  )
 {
@@ -162,39 +137,43 @@ querys_conectadas_t *peek_from_READY_list()
     return pcb;
 }
 
-querys_conectadas_t* remove_from_READY_list_by_pid(int pid, t_log* logger) {
+bool is_query_in_ready_list(int pid) {
     pthread_mutex_lock(&mutex_ready);
     for (int i = 0; i < list_size(READY_list); i++) {
         querys_conectadas_t* pcb = list_get(READY_list, i);
         if (pcb->pid == pid) {
-            list_remove(READY_list, i);
             pthread_mutex_unlock(&mutex_ready);
-            log_debug(logger, "PID: %i removido de la cola READY.", pid);
-            return pcb;
+            return true;
         }
     }
     pthread_mutex_unlock(&mutex_ready);
-    log_warning(logger, "PID: %i no encontrado en la cola READY.", pid);
-    return NULL;
+    return false;
 }
 
-
-querys_conectadas_t* remove_from_EXEC_list_by_pid(int pid, t_log* logger) {
+bool is_query_in_exec_list(int pid) {
     pthread_mutex_lock(&mutex_exec);
     for (int i = 0; i < list_size(EXEC_list); i++) {
         querys_conectadas_t* pcb = list_get(EXEC_list, i);
         if (pcb->pid == pid) {
-            list_remove(EXEC_list, i);
             pthread_mutex_unlock(&mutex_exec);
-            log_debug(logger, "PID: %i removido de la cola EXEC.", pid);
-            return pcb;
+            return true;
         }
     }
     pthread_mutex_unlock(&mutex_exec);
-    log_warning(logger, "PID: %i no encontrado en la cola EXEC.", pid);
-    return NULL;
+    return false;
 }
 
+void recalculate_priorities_in_ready(int aging_time, t_log* logger) {
+    log_debug(logger, "ARRANCO Recalculando prioridades en READY con aging_time %d ms", aging_time);
+    struct timespec current_time;
+    clock_gettime(CLOCK_MONOTONIC, &current_time);
+    for (int i = 0; i < list_size(READY_list); i++) {
+        querys_conectadas_t* pcb = list_get(READY_list, i);
+        if (pcb) {
+            calculate_new_priority(pcb, current_time, aging_time, logger);
+        }
+    }
+}
 
 
 // Función auxiliar para obtener el siguiente proceso según FIFO
@@ -212,17 +191,19 @@ static querys_conectadas_t* get_next_process_fifo(t_log *logger) {
 }
 
 // Función auxiliar para obtener el siguiente proceso según Prioridades
-static querys_conectadas_t* get_next_process_priority(t_log *logger) {
+static querys_conectadas_t* get_next_process_priority(int aging_time,t_log *logger) {
     pthread_mutex_lock(&mutex_ready);
     if (list_is_empty(READY_list)) {
         pthread_mutex_unlock(&mutex_ready);
         return NULL;
     }
+    log_debug(logger, "PRIORIDADES: Recalculando prioridades con aging_time %d ms", aging_time);
+    recalculate_priorities_in_ready(aging_time, logger);
     int highest_priority_index = 0;
     querys_conectadas_t* highest_priority_pcb = list_get(READY_list, 0);
     for (int i = 1; i < list_size(READY_list); i++) {
         querys_conectadas_t* pcb = list_get(READY_list, i);
-        if (pcb->prioridad > highest_priority_pcb->prioridad) {
+        if (pcb->prioridad < highest_priority_pcb->prioridad) {
             highest_priority_pcb = pcb;
             highest_priority_index = i;
         }
@@ -261,6 +242,39 @@ static void execute_query(querys_conectadas_t* query, t_log* logger) {
     }
 }
 
+querys_conectadas_t* remove_from_READY_list_by_pid(int pid, t_log* logger) {
+    pthread_mutex_lock(&mutex_ready);
+    for (int i = 0; i < list_size(READY_list); i++) {
+        querys_conectadas_t* pcb = list_get(READY_list, i);
+        if (pcb->pid == pid) {
+            list_remove(READY_list, i);
+            pthread_mutex_unlock(&mutex_ready);
+            log_debug(logger, "PID: %i removido de la cola READY.", pid);
+            return pcb;
+        }
+    }
+    pthread_mutex_unlock(&mutex_ready);
+    log_warning(logger, "PID: %i no encontrado en la cola READY.", pid);
+    return NULL;
+}
+
+
+querys_conectadas_t* remove_from_EXEC_list_by_pid(int pid, t_log* logger) {
+    pthread_mutex_lock(&mutex_exec);
+    for (int i = 0; i < list_size(EXEC_list); i++) {
+        querys_conectadas_t* pcb = list_get(EXEC_list, i);
+        if (pcb->pid == pid) {
+            list_remove(EXEC_list, i);
+            pthread_mutex_unlock(&mutex_exec);
+            log_debug(logger, "PID: %i removido de la cola EXEC.", pid);
+            return pcb;
+        }
+    }
+    pthread_mutex_unlock(&mutex_exec);
+    log_warning(logger, "PID: %i no encontrado en la cola EXEC.", pid);
+    return NULL;
+}
+
 bool is_READY_list_empty() {
     pthread_mutex_lock(&mutex_ready);
     bool is_empty = list_is_empty(READY_list);
@@ -276,13 +290,13 @@ static bool should_continue_execution(bool* kernel_running_flag, t_log* logger) 
     return true;
 }
 
-void process_READY_list(const char* algoritmo, t_log* logger) {
+void process_READY_list(const char* algoritmo,int aging_time, t_log* logger) {
     querys_conectadas_t* next_process = NULL;
     
     if (strcmp(algoritmo, "FIFO") == 0) {
         next_process = get_next_process_fifo(logger);
     } else if (strcmp(algoritmo, "PRIORIDADES") == 0) {
-        next_process = get_next_process_priority(logger);
+        next_process = get_next_process_priority(aging_time,logger);
     } else {
         log_error(logger, "Algoritmo de planificación desconocido: %s", algoritmo);
         return;
@@ -309,6 +323,7 @@ void *short_term_scheduler_loop(void *void_args) {
     t_log *logger = actual_args->logger;
     t_master_config *config = actual_args->master_config;
     const char* algoritmo = config->algoritmo_planificacion;
+    int aging_time = config->tiempo_aging;
 
     log_debug(logger, "STS: Iniciado con algoritmo: %s", algoritmo);
 
@@ -323,12 +338,10 @@ void *short_term_scheduler_loop(void *void_args) {
         log_debug(logger, "STS: Activación recibida. Procesando cola READY...");
 
         if (!is_READY_list_empty()) {
-            process_READY_list(algoritmo, logger);
+            process_READY_list(algoritmo,aging_time, logger);
         } else {
             log_debug(logger, "No hay elementos en READY");
         }
-
-        
         
     }
 

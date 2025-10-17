@@ -17,7 +17,7 @@ int main(int argc, char* argv[]) {
 
     char* config_path = "src/Config/query_control.config";
     char* query_path = "src/Config/query/query_example.txt";
-    int prioridad = 2;
+    int prioridad = 100;
 
     // Validar prioridad
     if (prioridad < 0) {
