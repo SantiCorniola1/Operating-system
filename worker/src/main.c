@@ -88,7 +88,7 @@ int main(int argc, char* argv[]) {
                 log_info(logger, "No hay más instrucciones para ejecutar en la query %s", query_request->query_name);
                 
             }
-            if(process_instruction(instruction, NULL) != 0) {
+            if(process_instruction(instruction, NULL, logger) != 0) {
                 log_error(logger, "Error al procesar instrucción en Worker %d", worker_id);
                 break;
             }

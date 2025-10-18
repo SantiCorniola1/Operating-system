@@ -29,7 +29,19 @@ typedef enum
     HANDSHAKESTORAGE= 4,
 
     // 
-    QUERY_REQUEST = 10
+    QUERY_REQUEST = 10,
+
+    // Instruction types
+    OP_READ= 20,
+    OP_WRITE= 21,
+    OP_CREATE= 22,
+    OP_DELETE= 23,
+    OP_TRUNCATE= 24,
+    OP_TAG= 25,
+    OP_COMMIT= 26,
+    OP_FLUSH= 27,
+    OP_END= 28
+
 
 } op_code_t;
 

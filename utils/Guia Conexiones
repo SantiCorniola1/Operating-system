@@ -1,0 +1,9 @@
+WORKER -> STORAGE
+
+OPCODE: OP_CREATE; PAQUETE: tamaño_nombre_archivo; nombre_archivo; tamaño_tag; tag
+
+OPCODE: OP_COMMIT; PAQUETE: tamaño_nombre_archivo; nombre_archivo; tamaño_tag; tag
+
+OPCODE: OP_DELETE; PAQUETE: tamaño_nombre_archivo; nombre_archivo; tamaño_tag; tag
+
+OPCODE: OP_CREATE; PAQUETE: tamaño_nombre_archivo; nombre_archivo; tamaño_tag; tag
