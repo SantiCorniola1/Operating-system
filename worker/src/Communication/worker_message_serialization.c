@@ -10,6 +10,7 @@ int deserialize_query(t_query_request* query_request, t_worker_connections* conn
     if (bytes <= 0)
     {
         log_error(connections->logger, "Error al recibir op_code o conexión cerrada");
+        set_connections_status(0);
         free(paquete->buffer);
         free(paquete);
         return EXIT_FAILURE;
@@ -28,6 +29,7 @@ int deserialize_query(t_query_request* query_request, t_worker_connections* conn
     if (bytes <= 0)
     {
         log_error(connections->logger, "Error al recibir stream_size o conexión cerrada");
+        set_connections_status(0);
         free(paquete->buffer);
         free(paquete);
         return EXIT_FAILURE;
@@ -39,6 +41,7 @@ int deserialize_query(t_query_request* query_request, t_worker_connections* conn
     if (bytes <= 0)
     {
         log_error(connections->logger, "Error al recibir stream o conexión cerrada");
+        set_connections_status(0);
         free(paquete->buffer->stream);
         free(paquete->buffer);
         free(paquete);
@@ -75,7 +78,7 @@ int deserialize_query(t_query_request* query_request, t_worker_connections* conn
 }
 
 
-int serialize_create_instruction(int storage_socket, char *file_name, char *file_tag, t_log *logger)
+int serialize_create_instruction(int storage_socket, char *file_name, char *file_tag)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete)
@@ -135,12 +138,10 @@ int serialize_create_instruction(int storage_socket, char *file_name, char *file
         return EXIT_FAILURE;
     }
 
-    log_debug(logger, "Instrucción CREATE serializada y enviada: file_name='%s', file_tag='%s'", file_name, file_tag);
-
     return EXIT_SUCCESS;
 }
 
-int serialize_commit_instruction(int storage_socket, char *file_name, char *file_tag, t_log *logger)
+int serialize_commit_instruction(int storage_socket, char *file_name, char *file_tag)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete)
@@ -200,12 +201,10 @@ int serialize_commit_instruction(int storage_socket, char *file_name, char *file
         return EXIT_FAILURE;
     }
 
-    log_debug(logger, "Instrucción COMMIT serializada y enviada: file_name='%s', file_tag='%s'", file_name, file_tag);
-
     return EXIT_SUCCESS;
 }
 
-int serialize_delete_instruction(int storage_socket, char *file_name, char *file_tag, t_log *logger)
+int serialize_delete_instruction(int storage_socket, char *file_name, char *file_tag)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete)
@@ -265,12 +264,10 @@ int serialize_delete_instruction(int storage_socket, char *file_name, char *file
         return EXIT_FAILURE;
     }
 
-    log_debug(logger, "Instrucción DELETE serializada y enviada: file_name='%s', file_tag='%s'", file_name, file_tag);
-
     return EXIT_SUCCESS;
 }
 
-int serialize_truncate_instruction(int storage_socket, char *file_name, char *file_tag, uint32_t size, t_log *logger)
+int serialize_truncate_instruction(int storage_socket, char *file_name, char *file_tag, uint32_t size)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete)
@@ -331,12 +328,10 @@ int serialize_truncate_instruction(int storage_socket, char *file_name, char *fi
         return EXIT_FAILURE;
     }
 
-    log_debug(logger, "Instrucción TRUNCATE serializada y enviada: file_name='%s', file_tag='%s', size=%u", file_name, file_tag, size);
-
     return EXIT_SUCCESS;
 }
 
-int serialize_tag_instruction(int storage_socket, char *file_name, char *file_tag, char *new_file_name, char *new_file_tag, t_log *logger)
+int serialize_tag_instruction(int storage_socket, char *file_name, char *file_tag, char *new_file_name, char *new_file_tag)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete)
@@ -408,8 +403,6 @@ int serialize_tag_instruction(int storage_socket, char *file_name, char *file_ta
         free(paquete);
         return EXIT_FAILURE;
     }
-
-    log_debug(logger, "Instrucción TAG serializada y enviada: file_name='%s', file_tag='%s', new_file_name='%s', new_file_tag='%s'", file_name, file_tag, new_file_name, new_file_tag);
 
     return EXIT_SUCCESS;
 }

@@ -3,6 +3,7 @@
 
 #include "Include/worker_main.h"
 #include "Include/Communication/worker_message_serialization.h"
+#include "Include/worker_flags.h"
 
 // Función para procesar una instrucción
 int process_instruction(t_instruction* instruction, t_worker_connections* connections, t_log* logger);

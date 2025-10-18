@@ -1,6 +1,7 @@
 #include "../Include/Communication/worker_connection.h"
 #include "../Include/Communication/worker_communication_handler.h"
 #include "../Include/worker_config.h"
+#include "Include/worker_flags.h"
 
 t_worker_connections* worker_init_connections(int worker_id, t_log* logger)
 {
@@ -37,6 +38,9 @@ t_worker_connections* worker_init_connections(int worker_id, t_log* logger)
     }
 
     log_info(logger, "Worker %d conectado exitosamente a Storage y Master", worker_id);
+
+    set_connections_status(1); // Conexiones exitosas
+
     return connections;
 }
 

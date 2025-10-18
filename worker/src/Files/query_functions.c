@@ -46,7 +46,7 @@ int process_instruction(t_instruction* instruction, t_worker_connections* connec
             break;
 
         case END:
-            if (inst_end(instruction, connections) != EXIT_SUCCESS) {
+            if (inst_end(instruction, connections, logger) != EXIT_SUCCESS) {
                 return EXIT_FAILURE;
             }
             break;
@@ -84,10 +84,13 @@ int inst_delete(t_instruction* instruction, t_worker_connections* connections, t
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
            instruction->param4 ? instruction->param4 : "NULL");
-    if (serialize_delete_instruction(connections->socket_storage, instruction->param1, instruction->param2, logger) != EXIT_SUCCESS) {
+    if (serialize_delete_instruction(connections->socket_storage, instruction->param1, instruction->param2) != EXIT_SUCCESS) {
         log_error(logger, "Error al serializar la instrucción DELETE");
         return EXIT_FAILURE;
     }
+
+    log_debug(logger, "Instrucción DELETE procesada correctamente");
+
     return EXIT_SUCCESS;
 }
 int inst_create(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
@@ -98,10 +101,12 @@ int inst_create(t_instruction* instruction, t_worker_connections* connections, t
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
            instruction->param4 ? instruction->param4 : "NULL");
-    if (serialize_create_instruction(connections->socket_storage, instruction->param1, instruction->param2, logger) != EXIT_SUCCESS) {
+    if (serialize_create_instruction(connections->socket_storage, instruction->param1, instruction->param2) != EXIT_SUCCESS) {
         log_error(logger, "Error al serializar la instrucción CREATE");
         return EXIT_FAILURE;
     }
+
+    log_debug(logger, "Instrucción CREATE procesada correctamente");
     return EXIT_SUCCESS;
 }
 int inst_truncate(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
@@ -112,10 +117,11 @@ int inst_truncate(t_instruction* instruction, t_worker_connections* connections,
            instruction->param3 ? instruction->param3 : "NULL",
            instruction->param4 ? instruction->param4 : "NULL");
     uint32_t size = atoi(instruction->param3);
-    if (serialize_truncate_instruction(connections->socket_storage, instruction->param1, size, logger) != EXIT_SUCCESS) {
+    if (serialize_truncate_instruction(connections->socket_storage, instruction->param1, instruction->param2, size) != EXIT_SUCCESS) {
         log_error(logger, "Error al serializar la instrucción TRUNCATE");
         return EXIT_FAILURE;
     }
+    log_debug(logger, "Instrucción TRUNCATE procesada correctamente");
     return EXIT_SUCCESS;
 }
 int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
@@ -126,10 +132,11 @@ int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_lo
            instruction->param3 ? instruction->param3 : "NULL",
            instruction->param4 ? instruction->param4 : "NULL");
 
-    if (serialize_tag_instruction(connections->socket_storage, instruction->param1, instruction->param2, instruction->param3, instruction->param4, logger) != EXIT_SUCCESS) {
+    if (serialize_tag_instruction(connections->socket_storage, instruction->param1, instruction->param2, instruction->param3, instruction->param4) != EXIT_SUCCESS) {
         log_error(logger, "Error al serializar la instrucción TAG");
         return EXIT_FAILURE;
     }
+    log_debug(logger, "Instrucción TAG procesada correctamente");
     return EXIT_SUCCESS;
 }
 
@@ -140,6 +147,18 @@ int inst_commit(t_instruction* instruction, t_worker_connections* connections, t
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
            instruction->param4 ? instruction->param4 : "NULL");
+    
+    if (inst_flush(instruction, connections, logger) != EXIT_SUCCESS) {
+        log_error(logger, "Error al ejecutar FLUSH antes de COMMIT");
+        return EXIT_FAILURE;
+    }
+
+    if (serialize_commit_instruction(connections->socket_storage, instruction->param1, instruction->param2) != EXIT_SUCCESS)
+    {
+        log_error(logger, "Error al serializar la instrucción COMMIT");
+        return EXIT_FAILURE;
+    }
+    log_debug(logger, "Instrucción COMMIT procesada correctamente");
     return EXIT_SUCCESS;
 }
 int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
@@ -158,5 +177,7 @@ int inst_end(t_instruction* instruction, t_worker_connections* connections, t_lo
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
            instruction->param4 ? instruction->param4 : "NULL");
+
+    set_query_exit_status(0); // Indicar que la query debe finalizar
     return EXIT_SUCCESS;
 }

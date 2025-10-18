@@ -50,6 +50,4 @@ typedef enum
 
 } inst_codes_t;
 
-
-
 #endif /* WORKER_MAIN_H_ */
