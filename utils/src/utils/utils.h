@@ -13,6 +13,7 @@
 
 
 
+
 /**
 * @brief Imprime un saludo por consola
 * @param quien Módulo desde donde se llama a la función
@@ -25,10 +26,37 @@ typedef enum
     HANDSHAKEQC= 1,
     HANDSHAKEMASTER= 2,
     HANDSHAKEWORKER= 3,
-    HANDSHAKESTORAGE= 4
-    
+    HANDSHAKESTORAGE= 4,
+
+    // 
+    QUERY_REQUEST = 10,
+
+    // Instruction types
+    OP_READ= 20,
+    OP_WRITE= 21,
+    OP_CREATE= 22,
+    OP_DELETE= 23,
+    OP_TRUNCATE= 24,
+    OP_TAG= 25,
+    OP_COMMIT= 26,
+    OP_FLUSH= 27,
+    OP_END= 28
+
 
 } op_code_t;
+
+typedef struct
+{
+    uint32_t stream_size;
+    void *stream; // Payload
+
+} t_buffer;
+
+typedef struct
+{
+    op_code_t op_code; // Update to use op_code_t
+    t_buffer *buffer;
+} t_paquete;
 
 char *get_config(char *path, char *value, t_log *logger);
 //void *serialize_message(t_log *logger, void *mensaje, uint32_t data_size, op_code_t op_code, int socket_conexion);
