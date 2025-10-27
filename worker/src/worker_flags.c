@@ -1,0 +1,20 @@
+#include "Include/worker_flags.h"
+
+static int connections_error = 0;
+static int query_exit = 0;
+
+int get_connections_status() {
+    return connections_error;
+}
+
+void set_connections_status(int status) {
+    connections_error = status;
+}
+
+int get_query_exit_status() {
+    return query_exit;
+}
+
+void set_query_exit_status(int status) {
+    query_exit = status;
+}
