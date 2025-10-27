@@ -3,6 +3,8 @@
 #include <errno.h>
 #include <sys/mman.h>
 
+t_storage_config *config = NULL;
+
 bool crear_estructura_directorios(char *punto_montaje, t_log *logger)
 {
     log_info(logger, "Creando estructura de directorios en: %s", punto_montaje);
@@ -51,8 +53,18 @@ bool crear_superblock(char *punto_montaje, t_log *logger)
 {
     char *superblock_path = string_from_format("%s/%s", punto_montaje, SUPERBLOCK_FILE);
 
-    FILE *file = fopen(superblock_path, "w");
-    if (file == NULL)
+    // verificar si ya existe
+    FILE *fileSuperBlock = fopen(superblock_path, "r");
+    if (fileSuperBlock != NULL)
+    {
+        fclose(fileSuperBlock);
+        free(superblock_path);
+        return true;
+    }
+
+    // no existe entonces se crea
+    FILE *fileSuperBlock = fopen(superblock_path, "w");
+    if (fileSuperBlock == NULL)
     {
         log_error(logger, "Error al crear superblock: %s", superblock_path);
         free(superblock_path);
@@ -60,10 +72,10 @@ bool crear_superblock(char *punto_montaje, t_log *logger)
     }
 
     // Escribir configuración inicial del superbloque
-    fprintf(file, "FS_SIZE=16384\n");   // 16KB por defecto
-    fprintf(file, "BLOCK_SIZE=1024\n"); // 1KB por bloque por defecto
+    fprintf(fileSuperBlock, "FS_SIZE=16384\n");   // 16KB por defecto
+    fprintf(fileSuperBlock, "BLOCK_SIZE=1024\n"); // 1KB por bloque por defecto
 
-    fclose(file);
+    fclose(fileSuperBlock);
     free(superblock_path);
 
     log_info(logger, "Superblock creado: %s", superblock_path);
@@ -247,7 +259,7 @@ bool crear_archivo_inicial(char *punto_montaje, int block_size, t_log *logger)
     }
 
     // Escribir metadata inicial con un bloque
-    fprintf(file, "TAMANIO=%d\n", block_size);
+    fprintf(file, "TAMAÑO=%d\n", block_size);
     fprintf(file, "BLOCKS=[0]\n");
     fprintf(file, "ESTADO=COMMITED\n");
 
@@ -363,6 +375,77 @@ t_superblock *leer_superblock(char *punto_montaje, t_log *logger)
     return superblock;
 }
 
+bool crear_sub_file(char *punto_montaje, char *nombre_file, char *tag_file, t_log *logger)
+{
+
+    // crea directorio , retorna false si ya existe
+    char *sub_file = string_from_format("%s/%s/%s", punto_montaje, FILES_DIR, nombre_file);
+    if (mkdir(sub_file, 0755) == -1)
+    {
+        if (errno == EEXIST)
+        {
+            log_error(logger, "El File %s ya existe", sub_file);
+        }
+        else
+        {
+            log_error(logger, "Error al crear directorio del File %s: %s", sub_file, strerror(errno));
+        }
+        free(sub_file);
+        return false;
+    }
+
+    // crea directorio del tag
+    char *tag_path = string_from_format("%s/%s", sub_file, tag_file);
+    if (mkdir(tag_path, 0755) == -1)
+    {
+        if (errno != EEXIST)
+        {
+            log_error(logger, "Error al crear directorio del tag: %s", tag_path);
+            free(sub_file);
+            free(tag_path);
+            return false;
+        }
+    }
+
+    // crea directorio logical_blocks
+    char *logical_blocks_path = string_from_format("%s/%s", tag_path, LOGICAL_BLOCKS_DIR);
+    if (mkdir(logical_blocks_path, 0755) == -1)
+    {
+        log_error(logger, "Error al crear el directorio logical_blocks del tag: %s", tag_path);
+        free(sub_file);
+        free(tag_path);
+        free(logical_blocks_path);
+        return false;
+    }
+
+    // crea archivo metadata , se abre el archivo y se le dan los valores iniciales
+    char *metadata_path = string_from_format("%s/%s", tag_path, METADATA_FILE);
+    FILE *metadata_file = fopen(metadata_path, "w");
+    if (metadata_file == NULL)
+    {
+        log_error(logger, "Error al crear el archivo Metadata del tag: %s", tag_path);
+        free(sub_file);
+        free(tag_path);
+        free(logical_blocks_path);
+        free(metadata_path);
+        return false;
+    }
+
+    fprintf(metadata_file, "TAMAÑO=%d\n", 0);
+    fprintf(metadata_file, "BLOCKS=[]\n");
+    fprintf(metadata_file, "ESTADO=WORK_IN_PROGRESS\n");
+
+    fclose(metadata_file);
+    free(sub_file);
+    free(tag_path);
+    free(logical_blocks_path);
+    free(metadata_path);
+
+    return true;
+}
+
+// bool trucar_file()
+
 // =================== FUNCIONES DE METADATA ===================
 
 t_file_metadata *leer_metadata(char *punto_montaje, char *nombre_file, char *nombre_tag, t_log *logger)
@@ -444,6 +527,7 @@ t_file_metadata *leer_metadata(char *punto_montaje, char *nombre_file, char *nom
     return metadata;
 }
 
+// ver
 bool escribir_metadata(char *punto_montaje, char *nombre_file, char *nombre_tag, t_file_metadata *metadata, t_log *logger)
 {
     char *file_tag_path = generar_path_file_tag(punto_montaje, nombre_file, nombre_tag);
@@ -502,6 +586,7 @@ void destruir_metadata(t_file_metadata *metadata)
     }
 }
 
+// ver
 int contar_referencias_bloque(char *punto_montaje, int bloque_fisico, t_log *logger)
 {
     // Implementación simplificada - cuenta las referencias en el filesystem
@@ -723,4 +808,83 @@ bool existe_file_tag(char *punto_montaje, char *nombre_file, char *nombre_tag, t
     free(metadata_path);
 
     return existe;
+}
+
+file_info separar_file_tag(char *string)
+{
+    file_info info;
+
+    int tamanio_file = 0;
+    int tamanio_tag = 0;
+
+    bool caracter_encontrado = false;
+    int i = 0;
+
+    while (string[i] != '\0')
+    {
+        if (string[i] == ':')
+        {
+            caracter_encontrado = true;
+        }
+        else if (!caracter_encontrado)
+        {
+            tamanio_file++;
+        }
+        else
+        {
+            tamanio_tag++;
+        }
+        i++;
+    }
+
+    info.file = malloc(tamanio_file + 1);
+    info.tag = malloc(tamanio_tag + 1);
+
+    int j_file = 0;
+    int j_tag = 0;
+    caracter_encontrado = false;
+    i = 0;
+
+    while (string[i] != '\0')
+    {
+        if (string[i] == ':')
+        {
+            caracter_encontrado = true;
+        }
+        else if (!caracter_encontrado)
+        {
+            info.file[j_file++] = string[i];
+        }
+        else
+        {
+            info.tag[j_tag++] = string[i];
+        }
+        i++;
+    }
+
+    info.file[j_file] = '\0';
+    info.tag[j_tag] = '\0';
+
+    return info;
+}
+
+int retornar_cant_bloques_file(char *punto_montaje, char *nombre_file, char *nombre_tag)
+{
+    int cant_bloques = 0;
+
+    char *logical_blocks = generar_path_file_tag(punto_montaje, nombre_file, nombre_tag);
+
+    char *bloque_logico = "000000";
+    int i = 0;
+    while ()
+    {
+        FILE *archivo = fopen("mi_archivo.txt", "r");
+        if (archivo == NULL)
+        {
+            return cant_bloques;
+        }
+        cant_bloques++;
+
+        bloques_logico[5] = tostrstatic_cast<char>(cant_bloques);
+    }
 }
