@@ -4,11 +4,14 @@
 #include "Include/Communication/master_connection_handler.h"
 #include "Include/Communication/query_control_list.h"
 #include "Include/planificador.h"
+#include "Include/aging.h"
 #include "Include/Communication/workers_list.h"
+
 
 // Variable global para control del planificador
 static bool planificador_running = true;
 static pthread_t planificador_thread;
+static pthread_t aging_thread;
 
 int main(int argc, char* argv[]) {
 
@@ -62,6 +65,19 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "Planificador iniciado correctamente");
 
+    aging_args_t aging_args = {
+        .logger = logger,
+        .master_config = config,
+        .running_flag = &planificador_running
+    };
+
+    if (pthread_create(&aging_thread, NULL, aging_loop, &aging_args) != 0) {
+        log_error(logger, "Error al crear el hilo de aging");
+        // No abortamos; se sigue con servidor. Alternativamente podrías limpiar y salir.
+    } else {
+        log_info(logger, "Hilo de aging iniciado correctamente");
+    }
+
     // Inicio servidor de escucha
     while (master_handle_clients(logger, socket_master)) {
         // El manejo de clientes continúa normalmente
@@ -73,6 +89,7 @@ int main(int argc, char* argv[]) {
     
     // Esperar a que termine el planificador
     pthread_join(planificador_thread, NULL);
+    pthread_join(aging_thread, NULL);
 
 
 
