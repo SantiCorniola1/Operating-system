@@ -120,7 +120,7 @@ void print_exec_list(t_log *logger) {
     log_debug(logger, "Contenido de la cola EXEC:");
     for (int i = 0; i < list_size(EXEC_list); i++) {
         querys_conectadas_t* pcb = list_get(EXEC_list, i);
-        log_debug(logger, "  PID: %i, Prioridad: %i, Query Path: %s", pcb->pid, pcb->prioridad, pcb->query_path);
+        log_debug(logger, "  PID: %i, Prioridad: %i, Query Path: %s", pcb->pid, pcb->prioridad, pcb->query_name);
     }
     pthread_mutex_unlock(&mutex_exec);
 }
@@ -237,9 +237,35 @@ static void execute_query(querys_conectadas_t* query, t_log* logger) {
         print_exec_list(logger);
         log_info(logger, "Query PID %d asignada al worker %d", query->pid, worker->id);
         
-        // Aquí deberías enviar el mensaje al worker para que ejecute la query
-        // send_query_to_worker(worker->socket, query);
+    
+        send_query_to_worker(worker->socket, query, logger); //TODO: REVISAR SI NO CONVIENE PONERLO EN OTRO LADO
     }
+}
+
+void send_query_to_worker(int socket_worker, querys_conectadas_t* query, t_log* logger) {
+    log_debug(logger, "Enviando query PID %d al worker en socket %d", query->pid, socket_worker);
+    if(send(socket_worker, &query->pid, sizeof(int), 0) == -1) {
+        log_error(logger, "Error al enviar PID de la query al worker");
+        return;
+    }
+    int query_size = strlen(query->query_name) + 1; // +1 para el carácter nulo
+
+    if (send(socket_worker, &query_size, sizeof(int), 0) == -1) {
+        log_error(logger, "Error al enviar tamaño del mensaje de exit");
+        return;
+    }
+
+    if (send(socket_worker, query->query_name, query_size, 0) == -1) {
+        log_error(logger, "Error al enviar mensaje de exit");
+        return;
+    }
+
+    if (send(socket_worker, &query->pc, sizeof(int), 0) == -1) {
+        log_error(logger, "Error al enviar pc de la query al worker");
+        return;
+    }
+   
+    
 }
 
 querys_conectadas_t* remove_from_READY_list_by_pid(int pid, t_log* logger) {
@@ -317,6 +343,7 @@ void process_READY_list(const char* algoritmo,int aging_time, t_log* logger) {
 
     }
 }
+
 
 void *short_term_scheduler_loop(void *void_args) {
     sts_args_t *actual_args = (sts_args_t *)void_args;

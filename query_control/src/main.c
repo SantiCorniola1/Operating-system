@@ -12,11 +12,11 @@ int main(int argc, char* argv[]) {
     // }
 
 //    char* config_path = argv[1];
-//    char* query_path = argv[2];
+//    char* query_name = argv[2];
 //    int prioridad = atoi(argv[3]);
 
     char* config_path = "src/Config/query_control.config";
-    char* query_path = "src/Config/query/query_example.txt";
+    char* query_name = "src/Config/query/query_example.txt";
     int prioridad = 100;
 
     // Validar prioridad
@@ -33,7 +33,7 @@ int main(int argc, char* argv[]) {
     }
 
     log_info(logger, "Iniciando Query Control");
-    log_info(logger, "Query: %s, Prioridad: %d", query_path, prioridad);
+    log_info(logger, "Query: %s, Prioridad: %d", query_name, prioridad);
 
     // Cargar configuración
     t_query_control_config* config = leer_config_query_control(config_path, logger);
@@ -47,7 +47,7 @@ int main(int argc, char* argv[]) {
     t_query_control_connection* connection = query_control_init_connection(
         config->ip_master,
         config->puerto_master,
-        query_path,
+        query_name,
         prioridad,
         logger
     );

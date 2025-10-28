@@ -121,6 +121,24 @@ workers_conectados_t* find_available_worker() {
     return available_worker;
 }
 
+int find_query_assigned_to_worker(int workwer_socket) {
+    pthread_mutex_lock(&workers_mutex);
+    
+    int assigned_query = -1;
+    for (int i = 0; i < list_size(workers_list); i++) {
+        workers_conectados_t* worker = list_get(workers_list, i);
+        if (worker->socket == workwer_socket) {
+            assigned_query = worker->assigned_query;
+            break;
+        }
+    }
+    
+    pthread_mutex_unlock(&workers_mutex);
+    return assigned_query;
+    
+    
+}
+
 void remove_worker_by_socket(int socket) {
     pthread_mutex_lock(&workers_mutex);
     

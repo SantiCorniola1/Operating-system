@@ -16,7 +16,7 @@ void init_query_control_connected_list() {
     }
 }
 
-querys_conectadas_t* add_to_query_control_connected_list(int socket, int prioridad, char* query_path) {
+querys_conectadas_t* add_to_query_control_connected_list(int socket, int prioridad, char* query_name) {
     querys_conectadas_t *new_query_entry = malloc(sizeof(querys_conectadas_t));
     if (new_query_entry == NULL) {
         perror("Fallo al asignar memoria para la nueva entrada de Query");
@@ -30,10 +30,11 @@ querys_conectadas_t* add_to_query_control_connected_list(int socket, int priorid
 
     new_query_entry->prioridad = prioridad;
     new_query_entry->query_socket = socket;
+    new_query_entry->pc = 0;
     new_query_entry->socket_worker_asociado = -1;   // -1 = no asociado
-    new_query_entry->query_path = strdup(query_path); // Copia del path
-    if (new_query_entry->query_path == NULL) {
-        perror("Fallo al asignar memoria para query_path");
+    new_query_entry->query_name = strdup(query_name); // Copia del path
+    if (new_query_entry->query_name == NULL) {
+        perror("Fallo al asignar memoria para query_name");
         free(new_query_entry);
         return NULL;
     }
@@ -69,7 +70,7 @@ void print_query_control_connected_list(t_log* logger) {
                   q->prioridad,
                   q->query_socket,
                   q->socket_worker_asociado,
-                  q->query_path ? q->query_path : "(null)");
+                  q->query_name ? q->query_name : "(null)");
     }
 
     pthread_mutex_unlock(&m_query_control);

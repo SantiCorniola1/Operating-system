@@ -16,14 +16,15 @@ typedef struct
 {
     int pid; 
     int prioridad;
+    int pc;
     int query_socket; 
     int socket_worker_asociado; 
     struct timespec ready_last_ts;
-    char* query_path;
+    char* query_name; //es solo el nombre del conjunto de instrucciones
 } querys_conectadas_t;
 
 void init_query_control_connected_list();
-querys_conectadas_t* add_to_query_control_connected_list(int socket, int prioridad, char* query_path) ;
+querys_conectadas_t* add_to_query_control_connected_list(int socket, int prioridad, char* query_name) ;
 void print_query_control_connected_list(t_log* logger);
 querys_conectadas_t* find_query_by_socket(int socket);
 querys_conectadas_t* find_query_by_pid(int pid);

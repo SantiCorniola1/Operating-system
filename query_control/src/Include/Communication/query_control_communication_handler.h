@@ -32,10 +32,10 @@ int query_control_process_finish_message(t_query_control_connection* connection,
 
 /**
  * @brief Valida que el archivo de query existe
- * @param query_path Path del archivo de query
+ * @param query_name Path del archivo de query
  * @param logger Logger para registrar eventos
  * @return int 0 si existe, -1 si no existe
  */
-int query_control_validate_query_file(char* query_path, t_log* logger);
+int query_control_validate_query_file(char* query_name, t_log* logger);
 
 #endif /* QUERY_CONTROL_COMMUNICATION_HANDLER_H_ */
