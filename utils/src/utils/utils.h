@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <stdint.h>
 #include <pthread.h>
+#include <semaphore.h>
 
 
 
@@ -40,7 +41,16 @@ typedef enum
     OP_TAG= 25,
     OP_COMMIT= 26,
     OP_FLUSH= 27,
-    OP_END= 28
+    OP_END= 28,
+
+    DESALOJO = 49,
+    ENVIO_READ=50,
+    END_COMAND=51,
+    TAG_INEXISTENTE=52,
+    TAG_PREEXISTENTE=53,
+    ESPACIO_INSUFICIENTE=54,
+    ESCRITURA_NO_PERMITIDA=55,
+    LECTURA_O_ESCRITURA_FUERA_DE_LIMITE=56
 
 
 } op_code_t;

@@ -5,6 +5,7 @@
 #include "Include/Files/File_parser.h"
 #include "Include/Files/query_functions.h"
 #include "Include/worker_flags.h"
+#include "Include/worker_semaphores.h"
 
 
 int main(int argc, char* argv[]) {
@@ -66,21 +67,30 @@ int main(int argc, char* argv[]) {
     query_request->query_name = "query_ejemplo";
     query_request->pc = 0;
 
+    // Inicializar semáforos
+    init_worker_semaphores();
+
+    // Lanzo hilo que espere las peticiones del Master
+    pthread_t thread;
+    t_worker_request* worker_request = malloc(sizeof(t_worker_request));
+    worker_request->socket_master = connections->socket_master;
+    worker_request->query_request = query_request;
+    worker_request->logger = logger;
+    
+    // Creo hilo y le paso worker_request como argumento
+    pthread_create(&thread, NULL, (void* (*)(void*))worker_wait_for_master_requests, worker_request);
 
     while (get_connections_status())
     {
-        // Esperar query desde master
-        if(deserialize_query(query_request,connections) != 0) {
-            log_error(logger, "Error al procesar query en Worker %d", worker_id);
-            break;
-        }
+        wait_query_request();
+
         // Parsear archivo query
         if(parse_file(query_request, query_instructions) != 0) {
             log_error(logger, "Error al parsear query en Worker %d", worker_id);
             break;
         }
         set_query_exit_status(1); // Reiniciar el estado de salida de la query
-        while (get_query_exit_status())
+        while (get_query_exit_status() && get_connections_status())
         {
             // Obtengo la clave del diccionario como string
             char key[12];
@@ -93,13 +103,19 @@ int main(int argc, char* argv[]) {
                 log_error(logger, "Error al procesar instrucción en Worker %d", worker_id);
                 break;
             }
+            if(get_query_exit_status() == 0) {
+                log_debug(logger, "Devolviendo query %s al Master", query_request->query_name);
+                if (serialize_query(query_request, connections->socket_master) == EXIT_FAILURE) {
+                    log_error(logger, "Error al serializar query para el Master en Worker %d", worker_id);
+                    set_connections_status(0);
+                }
+                break;
+            }
             query_request->pc++;
         }
         
         
     }
-    
-    log_debug(logger, "Worker %d listo para recibir queries del Master", worker_id);
 
     // Limpiar recursos
     worker_close_connections(connections);

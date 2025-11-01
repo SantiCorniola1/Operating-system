@@ -63,7 +63,12 @@ int worker_connect_to_storage(int worker_id, t_log* logger)
         close(socket_storage);
         return -1;
     }
-
+    // Recibir tamaño de bloque
+    if(worker_receive_tam_bloque(socket_storage,logger,worker_id) != 0){
+        log_error(logger, "Worker %d: Error al recibir tamaño de bloque desde Storage", worker_id);
+        close(socket_storage);
+        return -1;
+    }
     log_info(logger, "## Worker %d conectado exitosamente al Storage", worker_id);
     return socket_storage;
 }

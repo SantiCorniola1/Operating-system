@@ -181,3 +181,47 @@ int inst_end(t_instruction* instruction, t_worker_connections* connections, t_lo
     set_query_exit_status(0); // Indicar que la query debe finalizar
     return EXIT_SUCCESS;
 }
+
+int receive_response_from_storage(t_worker_connections* connections, t_log* logger) {
+    int socket_storage = connections->socket_storage;
+    int worker_id = connections->worker_id;
+
+    op_code_t response_code;
+
+    // Recibir op_code de respuesta del Storage
+    if (recv(socket_storage, &response_code, sizeof(op_code_t), 0) <= 0) {
+        log_error(logger, "Worker %d: Error al recibir op_code de respuesta del Storage o conexión cerrada", worker_id);
+        return EXIT_FAILURE; // Indicar error
+    }
+
+    log_debug(logger, "Worker %d: Op_code de respuesta %d recibido del Storage", worker_id, response_code);
+
+    switch (response_code) {
+        case TAG_INEXISTENTE:
+            log_warning(logger, "Worker %d: Tag inexistente recibido del Storage", worker_id);
+            break;
+        case TAG_PREEXISTENTE:
+            log_warning(logger, "Worker %d: Tag preexistente recibido del Storage", worker_id);
+
+            break;
+        case ESPACIO_INSUFICIENTE:
+            log_warning(logger, "Worker %d: Espacio insuficiente recibido del Storage", worker_id);
+            break;
+        case ESCRITURA_NO_PERMITIDA:    
+            log_warning(logger, "Worker %d: Escritura no permitida recibido del Storage", worker_id);
+            break;
+        case LECTURA_O_ESCRITURA_FUERA_DE_LIMITE:
+            log_warning(logger, "Worker %d: Lectura o escritura fuera de límite recibido del Storage", worker_id);
+            break;
+        default:
+            log_debug(logger, "Worker %d: Respuesta del Storage procesada correctamente", worker_id);
+            return EXIT_SUCCESS;
+            break;
+    }
+    if(send(connections->socket_master, &response_code, sizeof(op_code_t), 0) == -1) {
+        log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", worker_id);
+        return EXIT_FAILURE;
+    }
+    set_query_exit_status(1); // Terminar la ejecución de la query    
+    return EXIT_SUCCESS;
+}

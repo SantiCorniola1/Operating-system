@@ -38,5 +38,7 @@ int config_retardo_memoria();
 char* config_algoritmo_reemplazo();
 char* config_path_queries();
 char* config_log_level();
+uint32_t config_tam_bloque();
+void set_config_tam_bloque(uint32_t nuevo_tam_bloque);
 
 #endif

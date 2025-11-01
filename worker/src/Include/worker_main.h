@@ -36,6 +36,12 @@ typedef struct {
     char* param4;
 } t_instruction;
 
+typedef struct {
+    int socket_master;
+    t_query_request* query_request;
+    t_log* logger;
+} t_worker_request;
+
 typedef enum
 {
     READ= 1,
@@ -49,5 +55,6 @@ typedef enum
     END= 9
 
 } inst_codes_t;
+
 
 #endif /* WORKER_MAIN_H_ */

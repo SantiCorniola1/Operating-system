@@ -1,6 +1,8 @@
 #include "../Include/worker_config.h"
 
 t_worker_config* config;
+static uint32_t tam_bloque;
+
 
 int init_config_worker(char* config_path, t_log* logger) {
     t_config* config_file = config_create(config_path);
@@ -231,4 +233,12 @@ char* config_path_queries(){
 }
 char* config_log_level(){
     return config->log_level;
+}
+
+// Realizo getter and setter para el tamaño de bloque
+uint32_t config_tam_bloque(){
+    return tam_bloque;
+}
+void set_config_tam_bloque(uint32_t nuevo_tam_bloque){
+    tam_bloque = nuevo_tam_bloque;
 }

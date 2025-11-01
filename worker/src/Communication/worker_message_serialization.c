@@ -1,34 +1,14 @@
 #include "Include/Communication/worker_message_serialization.h"
 
-int deserialize_query(t_query_request* query_request, t_worker_connections* connections)
+int deserialize_query(t_query_request* query_request, int socket_master)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     paquete->buffer = malloc(sizeof(t_buffer));
 
-    // Recibir op_code
-    ssize_t bytes = recv(connections->socket_master, &(paquete->op_code), sizeof(op_code_t), 0);
-    if (bytes <= 0)
-    {
-        log_error(connections->logger, "Error al recibir op_code o conexión cerrada");
-        set_connections_status(0);
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    if (paquete->op_code != QUERY_REQUEST)
-    {
-        log_error(connections->logger, "Error: el op_code recibido no es QUERY_REQUEST");
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
     // Recibir tamaño del stream
-    bytes = recv(connections->socket_master, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
+    ssize_t bytes = recv(socket_master, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
     if (bytes <= 0)
     {
-        log_error(connections->logger, "Error al recibir stream_size o conexión cerrada");
         set_connections_status(0);
         free(paquete->buffer);
         free(paquete);
@@ -37,10 +17,9 @@ int deserialize_query(t_query_request* query_request, t_worker_connections* conn
 
     // Recibir stream
     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
-    bytes = recv(connections->socket_master, paquete->buffer->stream, paquete->buffer->stream_size, 0);
+    bytes = recv(socket_master, paquete->buffer->stream, paquete->buffer->stream_size, 0);
     if (bytes <= 0)
     {
-        log_error(connections->logger, "Error al recibir stream o conexión cerrada");
         set_connections_status(0);
         free(paquete->buffer->stream);
         free(paquete->buffer);
@@ -67,9 +46,6 @@ int deserialize_query(t_query_request* query_request, t_worker_connections* conn
     char query_path[len];
     snprintf(query_path, sizeof(query_path), "%s/%s", config_path_queries(), query_request->query_name);
 
-    // Log Obligatorio ## Query <QUERY_ID>: Se recibe la Query. El path de operaciones es: <PATH_QUERY>
-    log_info(connections->logger, "Query %d: Se recibe la Query. El path de operaciones es: %s", query_request->query_id, query_path);
-
     free(paquete->buffer->stream);
     free(paquete->buffer);
     free(paquete);
@@ -77,6 +53,67 @@ int deserialize_query(t_query_request* query_request, t_worker_connections* conn
     return EXIT_SUCCESS;
 }
 
+int serialize_query(t_query_request* query_request, int socket_master)
+{
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete)
+        return EXIT_FAILURE;
+
+    paquete->op_code = QUERY_REQUEST;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer)
+    {
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    uint32_t query_name_length = strlen(query_request->query_name);
+
+    // Calcular el tamaño del stream
+    paquete->buffer->stream_size = sizeof(uint32_t) + sizeof(uint32_t) + query_name_length + sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream)
+    {
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Serializar query_id, tamaño de nombre de la query, nombre de la query y PC
+    memcpy(paquete->buffer->stream, &query_request->query_id, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + sizeof(uint32_t), &query_name_length, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t), query_request->query_name, query_name_length);
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + query_name_length, &query_request->pc, sizeof(uint32_t));
+
+    // Enviar op_code
+    if (send(socket_master, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar tamaño del stream
+    if (send(socket_master, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar stream
+    if (send(socket_master, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    return EXIT_SUCCESS;
+}
 
 int serialize_create_instruction(int storage_socket, char *file_name, char *file_tag)
 {
