@@ -8,6 +8,7 @@
 #include <semaphore.h>
 #include <commons/config.h>
 #include <commons/log.h>
+#include "utils/utils.h"
 #include "../Include/Communication/query_control_list.h"
 #include "../Include/Communication/workers_list.h"
 #include "../Include/master_config.h"
@@ -43,6 +44,8 @@ querys_conectadas_t* remove_from_EXEC_list_by_pid(int pid, t_log* logger);
 void add_to_READY_list_without_post(querys_conectadas_t *pcb,t_log *logger);
 bool is_READY_list_empty();
 bool is_EXEC_list_empty();
+querys_conectadas_t* find_query_in_exec_list(int pid, t_log* logger);
+void sem_post_planificador();
 
 
 // Variables externas

@@ -139,6 +139,66 @@ int find_query_assigned_to_worker(int workwer_socket) {
     
 }
 
+workers_conectados_t* find_worker_with_lowest_priority_query(querys_conectadas_t* new_query, t_log* logger) {
+    pthread_mutex_lock(&workers_mutex);
+    workers_conectados_t* worker_to_preempt = NULL;
+    querys_conectadas_t* lowest_priority_query = NULL;
+
+    // Recorrer todos los workers
+    for (int i = 0; i < list_size(workers_list); i++) {
+        workers_conectados_t* worker = list_get(workers_list, i);
+        int executing_pid = find_query_assigned_to_worker(worker->socket);
+        
+        // Si el worker está ejecutando una query
+        if (executing_pid != -1) {
+            // Buscar la query en la lista de EXEC
+            querys_conectadas_t* executing_query = find_query_in_exec_list(executing_pid, logger);
+
+            // Si encontramos la query y tiene menor prioridad que la nueva
+            if (executing_query && executing_query->prioridad > new_query->prioridad) {
+                // Si es la primera que encontramos o tiene menor prioridad que la anterior
+                if (!lowest_priority_query || executing_query->prioridad > lowest_priority_query->prioridad) {
+                    lowest_priority_query = executing_query;
+                    worker_to_preempt = worker;
+                }
+            }
+        }
+    }
+
+    if (worker_to_preempt) {
+        log_debug(logger, "Worker encontrado para desalojo: socket %d, ejecutando PID %d con prioridad %d",
+                 worker_to_preempt->socket,
+                 lowest_priority_query->pid,
+                 lowest_priority_query->prioridad);
+    }
+
+    pthread_mutex_unlock(&workers_mutex);
+    return worker_to_preempt;
+}
+
+bool is_query_being_executed(querys_conectadas_t* query, t_log* logger) {
+    if (query == NULL) {
+        log_error(logger, "Query NULL en is_query_being_executed");
+        return false;
+    }
+
+    pthread_mutex_lock(&workers_mutex);
+    bool is_executing = false;
+    
+    for (int i = 0; i < list_size(workers_list); i++) {
+        workers_conectados_t* worker = list_get(workers_list, i);
+        if (find_query_assigned_to_worker(worker->socket) == query->pid) {
+            is_executing = true;
+            log_debug(logger, "Query PID %d ya está en ejecución en el worker con socket %d", 
+                     query->pid, worker->socket);
+            break;
+        }
+    }
+    
+    pthread_mutex_unlock(&workers_mutex);
+    return is_executing;
+}
+
 void remove_worker_by_socket(int socket) {
     pthread_mutex_lock(&workers_mutex);
     

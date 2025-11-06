@@ -29,6 +29,8 @@ workers_conectados_t* find_worker_by_socket(int socket);
 workers_conectados_t* find_worker_by_id(int id);
 workers_conectados_t* find_available_worker();
 int find_query_assigned_to_worker(int workwer_socket);
+workers_conectados_t* find_worker_with_lowest_priority_query(querys_conectadas_t* new_query, t_log* logger);
+bool is_query_being_executed(querys_conectadas_t* query, t_log* logger);
 
 // Gestión de estados
 void set_worker_availability(int socket, bool available);

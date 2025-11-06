@@ -146,6 +146,12 @@ void master_process_connections(void *args)
             send_exit_notifications("LECTURA O ESCRITURA FUERA DE LIMITE", socket_lectura_fuera_de_limite, logger);
             disconect_query_control(socket_lectura_fuera_de_limite, logger);    
             break;
+        case DESALOJO:
+            log_debug(logger, "## Mensaje de DESALOJO recibido");
+            //hacer recv del pid y pc y mover el proceso a ready cambiando su pc
+            //asignarle nulo al worker en su estructura
+            sem_post_planificador();
+            break;
 
         default:
             log_warning(logger, "Op_code desconocido recibido: %d", op_code);
