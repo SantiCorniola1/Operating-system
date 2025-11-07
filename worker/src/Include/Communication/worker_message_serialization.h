@@ -14,5 +14,9 @@ int serialize_tag_instruction(int storage_socket, char *file_name, char *file_ta
 int serialize_commit_instruction(int storage_socket, char *file_name, char *file_tag);
 int serialize_delete_instruction(int storage_socket, char *file_name, char *file_tag);
 
+int serialize_read_block (int storage_socket, const char* file, const char* tag, uint32_t logical_block);
+int serialize_write_block(int storage_socket, const char* file, const char* tag, uint32_t logical_block,
+                          const void* data, uint32_t size);
+int recv_block_exact(int storage_socket, void* dest, uint32_t size);
 
 #endif /* WORKER_MESSAGE_SERIALIZATION_H_ */

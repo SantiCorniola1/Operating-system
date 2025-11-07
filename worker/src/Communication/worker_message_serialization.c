@@ -443,3 +443,59 @@ int serialize_tag_instruction(int storage_socket, char *file_name, char *file_ta
 
     return EXIT_SUCCESS;
 }
+
+int serialize_read_block (int sock, const char* file, const char* tag, uint32_t block) {
+    t_paquete* p = malloc(sizeof(t_paquete));
+    p->op_code = OP_READ_BLOCK; // Set the appropriate op_code
+    p->buffer = malloc(sizeof(t_buffer));
+
+    uint32_t lf = strlen(file), lt = strlen(tag);
+    p->buffer->stream_size = sizeof(uint32_t)+lf + sizeof(uint32_t)+lt + sizeof(uint32_t);
+    p->buffer->stream = malloc(p->buffer->stream_size);
+
+    uint32_t off=0;
+    memcpy(p->buffer->stream+off, &lf, sizeof(uint32_t)); off+=4;
+    memcpy(p->buffer->stream+off, file, lf); off+=lf;
+    memcpy(p->buffer->stream+off, &lt, sizeof(uint32_t)); off+=4;
+    memcpy(p->buffer->stream+off, tag, lt); off+=lt;
+    memcpy(p->buffer->stream+off, &block, sizeof(uint32_t));
+
+    if (send(sock, &p->op_code, sizeof(op_code_t), 0) == -1) return EXIT_FAILURE;
+    if (send(sock, &p->buffer->stream_size, sizeof(uint32_t), 0) == -1) return EXIT_FAILURE;
+    if (send(sock, p->buffer->stream, p->buffer->stream_size, 0) == -1) return EXIT_FAILURE;
+    return EXIT_SUCCESS;
+}
+
+int serialize_write_block(int sock, const char* file, const char* tag, uint32_t block,
+                          const void* data, uint32_t size) {
+    t_paquete* p = malloc(sizeof(t_paquete));
+    p->op_code = OP_WRITE_BLOCK;
+    p->buffer = malloc(sizeof(t_buffer));
+
+    uint32_t lf=strlen(file), lt=strlen(tag);
+    p->buffer->stream_size = sizeof(uint32_t)+lf + sizeof(uint32_t)+lt
+                           + sizeof(uint32_t) /*block*/ + sizeof(uint32_t) /*size*/ + size;
+    p->buffer->stream = malloc(p->buffer->stream_size);
+
+    uint32_t off=0;
+    memcpy(p->buffer->stream+off,&lf,4); off+=4; memcpy(p->buffer->stream+off,file,lf); off+=lf;
+    memcpy(p->buffer->stream+off,&lt,4); off+=4; memcpy(p->buffer->stream+off,tag,lt); off+=lt;
+    memcpy(p->buffer->stream+off,&block,4); off+=4;
+    memcpy(p->buffer->stream+off,&size,4);  off+=4;
+    memcpy(p->buffer->stream+off,data,size);
+
+    if (send(sock,&p->op_code,sizeof(op_code_t),0)==-1) return EXIT_FAILURE;
+    if (send(sock,&p->buffer->stream_size,sizeof(uint32_t),0)==-1) return EXIT_FAILURE;
+    if (send(sock,p->buffer->stream,p->buffer->stream_size,0)==-1) return EXIT_FAILURE;
+    return EXIT_SUCCESS;
+}
+
+int recv_block_exact(int sock, void* dest, uint32_t size) {
+    uint32_t recvd = 0;
+    while (recvd < size) {
+        int n = recv(sock, (uint8_t*)dest + recvd, size - recvd, 0);
+        if (n <= 0) return EXIT_FAILURE;
+        recvd += (uint32_t)n;
+    }
+    return EXIT_SUCCESS;
+}

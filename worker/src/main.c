@@ -6,6 +6,7 @@
 #include "Include/Files/query_functions.h"
 #include "Include/worker_flags.h"
 #include "Include/worker_semaphores.h"
+#include "Include/Memory/memory_structure.h"
 
 
 int main(int argc, char* argv[]) {
@@ -39,8 +40,6 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    // TODO: Inicializar memoria interna según TAM_MEMORIA
-    log_debug(logger, "Inicializando memoria interna de %d bytes", config_tam_memoria());
 
     // Inicializar conexiones (Storage primero, luego Master según consigna)
     t_worker_connections* connections = worker_init_connections(
@@ -54,6 +53,17 @@ int main(int argc, char* argv[]) {
         log_destroy(logger);
         return EXIT_FAILURE;
     }
+
+    // TODO: Inicializar memoria interna según TAM_MEMORIA
+    log_debug(logger, "Inicializando memoria interna de %d bytes", config_tam_memoria());
+
+    if (create_real_memory_space() != EXIT_SUCCESS) {
+        log_error(logger, "Fallo la creación de Memoria Interna");
+        destruir_config_worker();
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
 
     log_debug(logger, "Worker %d inicializado correctamente", worker_id);
 

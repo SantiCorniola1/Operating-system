@@ -4,6 +4,7 @@
 #include "Include/worker_main.h"
 #include "Include/Communication/worker_message_serialization.h"
 #include "Include/worker_flags.h"
+#include "Include/Memory/memory_structure.h"
 
 // Función para procesar una instrucción
 int process_instruction(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
@@ -16,5 +17,7 @@ int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_lo
 int inst_commit(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
 int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
 int inst_end(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
+void split_file_tag(const char* param, char** file, char** tag);
+
 
 #endif /* QUERY_FUNCTIONS_H_ */
