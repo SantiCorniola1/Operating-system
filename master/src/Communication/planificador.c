@@ -332,6 +332,8 @@ static bool can_execute_query(querys_conectadas_t* query, char* algoritmo, t_log
             // No hay worker libre: buscar worker con query de menor prioridad para desalojo
             workers_conectados_t* worker_to_preempt = find_worker_with_lowest_priority_query(query, logger);
 
+            log_debug(logger, "Worker seleccionado para posible desalojo: %d", 
+                      worker_to_preempt ? worker_to_preempt->socket : -1);
             //TODO santi hoy: me parece que esta funcion de find worker_with_lowest_priority_query no está devolviendo nada 
 
             if (worker_to_preempt) {

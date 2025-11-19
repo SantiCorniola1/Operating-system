@@ -139,6 +139,24 @@ int find_query_assigned_to_worker(int workwer_socket) {
     
 }
 
+int find_query_assigned_to_worker_without_mutex(int workwer_socket) {
+    
+    
+    int assigned_query = -1;
+    for (int i = 0; i < list_size(workers_list); i++) {
+        workers_conectados_t* worker = list_get(workers_list, i);
+        if (worker->socket == workwer_socket) {
+            assigned_query = worker->assigned_query;
+            break;
+        }
+    }
+    
+    
+    return assigned_query;
+    
+    
+}
+
 workers_conectados_t* find_worker_with_lowest_priority_query(querys_conectadas_t* new_query, t_log* logger) {
     pthread_mutex_lock(&workers_mutex);
     workers_conectados_t* worker_to_preempt = NULL;
@@ -147,7 +165,7 @@ workers_conectados_t* find_worker_with_lowest_priority_query(querys_conectadas_t
     // Recorrer todos los workers
     for (int i = 0; i < list_size(workers_list); i++) {
         workers_conectados_t* worker = list_get(workers_list, i);
-        int executing_pid = find_query_assigned_to_worker(worker->socket);
+        int executing_pid = find_query_assigned_to_worker_without_mutex(worker->socket);
         
         // Si el worker está ejecutando una query
         if (executing_pid != -1) {
