@@ -1,5 +1,6 @@
 #include "Include/storage_config.h"
 #include "Include/storage_filesystem.h"
+#include "Include/storage_metadata.h"
 #include "Include/Communication/storage_connection.h"
 #include "Include/Communication/storage_connection_handler.h"
 #include "Include/storage_filesystem_utils.h"

@@ -22,6 +22,7 @@
 #include "storage_metadata.h"
 #include "storage_blocks.h"
 #include "storage_deduplication.h"
+#include "sys/mman.h"
 
 // Constantes del filesystem
 #define SUPERBLOCK_FILE "superblock.config"
@@ -258,8 +259,8 @@ void destruir_superblock(t_superblock *superblock);
  * @param logger Logger para registrar eventos
  * @return true si la creación fue exitosa, false en caso contrario
  */
-bool crear_sub_file(char *nombre_file, char *nombre_tag, t_log *logger);
 
+ bool crear_sub_file(char *punto_montaje, char *nombre_file, char *tag_file, t_log *logger);
 
 /**
  * @brief Separa un string en formato "nombreFile:tag" en su file y tag

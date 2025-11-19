@@ -63,7 +63,7 @@ bool crear_superblock(char *punto_montaje, t_log *logger)
     }
 
     // no existe entonces se crea
-    FILE *fileSuperBlock = fopen(superblock_path, "w");
+    fileSuperBlock = fopen(superblock_path, "w");
     if (fileSuperBlock == NULL)
     {
         log_error(logger, "Error al crear superblock: %s", superblock_path);
@@ -868,23 +868,31 @@ file_info separar_file_tag(char *string)
     return info;
 }
 
-int retornar_cant_bloques_file(char *punto_montaje, char *nombre_file, char *nombre_tag)
+void destruir_superblock(t_superblock *superblock)
 {
-    int cant_bloques = 0;
-
-    char *logical_blocks = generar_path_file_tag(punto_montaje, nombre_file, nombre_tag);
-
-    char *bloque_logico = "000000";
-    int i = 0;
-    while ()
+    if (superblock != NULL)
     {
-        FILE *archivo = fopen("mi_archivo.txt", "r");
-        if (archivo == NULL)
-        {
-            return cant_bloques;
-        }
-        cant_bloques++;
-
-        bloques_logico[5] = tostrstatic_cast<char>(cant_bloques);
+        free(superblock);
     }
 }
+
+// int retornar_cant_bloques_file(char *punto_montaje, char *nombre_file, char *nombre_tag)
+// {
+//     int cant_bloques = 0;
+
+//     char *logical_blocks = generar_path_file_tag(punto_montaje, nombre_file, nombre_tag);
+
+//     char *bloque_logico = "000000";
+//     int i = 0;
+//     while ()
+//     {
+//         FILE *archivo = fopen("mi_archivo.txt", "r");
+//         if (archivo == NULL)
+//         {
+//             return cant_bloques;
+//         }
+//         cant_bloques++;
+
+//         bloques_logico[5] = tostrstatic_cast<char>(cant_bloques);
+//     }
+// }

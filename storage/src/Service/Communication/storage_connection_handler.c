@@ -121,31 +121,31 @@ int storage_handle_filesystem_operation(t_worker_info *worker_info, op_code_t op
 
     switch (op_code) // recordar agregar por cada acceso a bloque Sleep(config.retardo_acceso_bloque);
     {
-    case CREATE_FILE:
+    case OP_CREATE:
         // agergar : Sleep(config.retardo_operacion);
         handle_create_file(worker_info, logger);
         break;
 
-    case TRUNCATE_FILE:
+    case OP_TRUNCATE:
         // agergar : Sleep(config.retardo_operacion);
         break;
 
-    case WRITE_BLOCK:
+    case OP_WRITE:
         // agergar : Sleep(config.retardo_operacion);
         break;
 
-    case READ_BLOCK:
+    case OP_READ:
         // agergar : Sleep(config.retardo_operacion);
         break;
 
-    case TAG_FILE:
+    case OP_TAG:
         // agergar : Sleep(config.retardo_operacion);
         break;
 
-    case COMMIT_TAG:
+    case OP_COMMIT:
         // agergar : Sleep(config.retardo_operacion);
         break;
-    case DELETE_TAG:
+    case OP_DELETE:
         // agergar : Sleep(config.retardo_operacion);
         break;
 
@@ -221,7 +221,7 @@ void handle_create_file(t_worker_info *worker_info, t_log *logger)
     char *tag = info.tag;
 
     int result = 0; // modificar porque no se que espera el worker, cuando respondan lo cambio por char * si hace falta
-    if (!crear_sub_file(info.file, info.tag, logger))
+    if (!crear_sub_file(NULL,info.file, info.tag, logger)) // Arreglar
     {
         log_error(logger, "Error creando File %s:%s", info.file, info.tag);
         result = 0; // fallo
