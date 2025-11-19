@@ -57,6 +57,13 @@ typedef struct
     t_file_state estado;
 } t_file_metadata;
 
+// Maneja la llegada de info de los workers
+typedef struct  
+{
+    char *file;
+    char *tag; 
+} file_info;
+
 // Legacy functions - now in modular headers but keeping some for backward compatibility
 
 /**
@@ -243,5 +250,22 @@ t_superblock *leer_superblock(char *punto_montaje, t_log *logger);
  * @param superblock Estructura superblock a liberar
  */
 void destruir_superblock(t_superblock *superblock);
+
+/**
+ * @brief Crea un sub directorio file con valores iniciales
+ * @param nombre_file Nombre del file a crear
+ * @param nombre_tag Nombre del tag a crear
+ * @param logger Logger para registrar eventos
+ * @return true si la creación fue exitosa, false en caso contrario
+ */
+bool crear_sub_file(char *nombre_file, char *nombre_tag, t_log *logger);
+
+
+/**
+ * @brief Separa un string en formato "nombreFile:tag" en su file y tag
+ * @param string String a separar
+ * @return file_info con file y tag separados 
+ */
+file_info separar_file_tag(char *string);
 
 #endif
