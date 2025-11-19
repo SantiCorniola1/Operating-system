@@ -307,7 +307,7 @@ void disconect_query_control(int socket_conexion, t_log* logger) {
         }
         else if(is_query_in_exec_list(query->pid)) {
             remove_from_EXEC_list_by_pid(query->pid, logger);
-            //notificar al worker que ejecute la query que hubo un error y libere el worker y despues de eso hacer el add to exit queue capaz esto hacerlo en un case
+            //notificar al worker que ejecute la query que hubo un error y libere el worker y despues activar el sts
             add_to_exit_queue(query, logger);
             log_debug(logger, "Query PID %d removida de EXEC y agregada a EXIT", query->pid);
         }
