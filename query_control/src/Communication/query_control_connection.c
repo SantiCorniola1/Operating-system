@@ -2,13 +2,13 @@
 #include "../Include/Communication/query_control_communication_handler.h"
 
 t_query_control_connection* query_control_init_connection(char* ip_master, char* puerto_master,
-                                                        char* query_path, int prioridad, t_log* logger)
+                                                        char* query_name, int prioridad, t_log* logger)
 {
     log_info(logger, "Inicializando conexión Query Control");
 
     // Validar que el archivo de query existe
-    if (query_control_validate_query_file(query_path, logger) != 0) {
-        log_error(logger, "El archivo de query no existe: %s", query_path);
+    if (query_control_validate_query_file(query_name, logger) != 0) {
+        log_error(logger, "El archivo de query no existe: %s", query_name);
         return NULL;
     }
 
@@ -24,17 +24,17 @@ t_query_control_connection* query_control_init_connection(char* ip_master, char*
     connection->logger = logger;
 
     // Copiar strings
-    connection->query_path = malloc(strlen(query_path) + 1);
+    connection->query_name = malloc(strlen(query_name) + 1);
     connection->ip_master = malloc(strlen(ip_master) + 1);
     connection->puerto_master = malloc(strlen(puerto_master) + 1);
 
-    if (connection->query_path == NULL ||connection->ip_master == NULL || connection->puerto_master == NULL) {
+    if (connection->query_name == NULL ||connection->ip_master == NULL || connection->puerto_master == NULL) {
         log_error(logger, "Error al asignar memoria para strings de conexión");
         query_control_close_connection(connection);
         return NULL;
     }
 
-    strcpy(connection->query_path, query_path);
+    strcpy(connection->query_name, query_name);
     strcpy(connection->ip_master, ip_master);
     strcpy(connection->puerto_master, puerto_master);
 
@@ -77,20 +77,20 @@ int query_control_send_query(t_query_control_connection* connection)
     t_log* logger = connection->logger;
     int socket_master = connection->socket_master;
 
-    log_debug(logger, "Enviando query al Master: %s con prioridad %d", connection->query_path, connection->prioridad);
+    log_debug(logger, "Enviando query al Master: %s con prioridad %d", connection->query_name, connection->prioridad);
 
     // TODO: Definir protocolo de envío de query
     // Por ahora enviar path y prioridad como strings simples
 
     // Enviar tamaño del path
-    int path_size = strlen(connection->query_path) + 1;
+    int path_size = strlen(connection->query_name) + 1;
     if (send(socket_master, &path_size, sizeof(int), 0) == -1) {
         log_error(logger, "Error al enviar tamaño del path de query");
         return -1;
     }
 
     // Enviar path de la query
-    if (send(socket_master, connection->query_path, path_size, 0) == -1) {
+    if (send(socket_master, connection->query_name, path_size, 0) == -1) {
         log_error(logger, "Error al enviar path de query");
         return -1;
     }
@@ -102,7 +102,7 @@ int query_control_send_query(t_query_control_connection* connection)
     }
 
     log_info(logger, "## Solicitud de ejecución de Query: %s, prioridad: %d",
-             connection->query_path, connection->prioridad);
+             connection->query_name, connection->prioridad);
 
     return 0;
 }
@@ -127,14 +127,46 @@ int query_control_wait_for_messages(t_query_control_connection* connection)
         log_debug(logger, "Recibido op_code: %d del Master", op_code);
 
         switch (op_code) {
-            // TODO: Definir op_codes específicos para Query Control
-            // - READ_RESULT: Resultado de una lectura
-            // - QUERY_FINISHED: Query finalizada
-            // - QUERY_ERROR: Error en la query
-            default:
-                log_warning(logger, "Op_code no reconocido del Master: %d", op_code);
-                // TODO: Procesar diferentes tipos de mensajes
+            
+            
+            case ENVIO_READ:
+
+                log_debug(logger, "## Mensaje de lectura recibido");
+                int msg_size;
+                if (recv(socket_master, &msg_size, sizeof(int), MSG_WAITALL) <= 0) 
+                {
+                    log_error(logger, "Error al recibir tamaño de query_name");
+                    return -1;
+                }
+
+                char* msg = malloc(msg_size);
+                if (!msg) {
+                    log_error(logger, "Error al reservar memoria para query_name");
+                    return -1;
+                }
+
+                if (recv(socket_master, msg, msg_size, MSG_WAITALL) <= 0) {
+                    log_error(logger, "Error al recibir msg");
+                    free(msg);
+                    return -1;
+                }
+
+                log_info(logger, "Mensaje de lectura recibido del Master: %s", msg);
                 break;
+
+                default:
+                    log_warning(logger, "Op_code no reconocido del Master: %d", op_code);
+                    // TODO: Procesar diferentes tipos de mensajes
+                    break;
+
+                case DISC:
+
+                    recv_exit_notifications(socket_master, logger);
+                    
+
+                    close(socket_master);
+                    socket_master = -1; // Salir del bucle
+                    break;
         }
     }
 
@@ -149,8 +181,8 @@ void query_control_close_connection(t_query_control_connection* connection)
             log_debug(connection->logger, "Conexión con Master cerrada");
         }
 
-        if (connection->query_path != NULL) {
-            free(connection->query_path);
+        if (connection->query_name != NULL) {
+            free(connection->query_name);
         }
 
         if (connection->ip_master != NULL) {
@@ -164,4 +196,28 @@ void query_control_close_connection(t_query_control_connection* connection)
         log_info(connection->logger, "Query Control: Conexión cerrada y recursos liberados");
         free(connection);
     }
+}
+
+void recv_exit_notifications(int socket,t_log* logger) {
+   
+    int msg_size;
+    if (recv(socket, &msg_size, sizeof(int), 0) == -1) {
+        log_error(logger, "Error al recibir tamaño del mensaje de exit");
+        return;
+    }
+
+    char* mensaje = malloc(msg_size);
+    if (mensaje == NULL) {
+        log_error(logger, "Error al asignar memoria para mensaje de exit");
+        return;
+    }
+
+    if (recv(socket, mensaje, msg_size, 0) == -1) {
+        log_error(logger, "Error al recibir mensaje de exit");
+        free(mensaje);
+        return;
+    }
+
+    log_info(logger, "Finalización de la Query: “## Query Finalizada - <%s>”", mensaje);
+    free(mensaje);
 }

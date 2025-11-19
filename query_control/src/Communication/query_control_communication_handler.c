@@ -39,20 +39,20 @@ int query_control_process_finish_message(t_query_control_connection* connection,
     return 0;
 }
 
-int query_control_validate_query_file(char* query_path, t_log* logger)
+int query_control_validate_query_file(char* query_name, t_log* logger)
 {
     struct stat file_stat;
 
-    if (stat(query_path, &file_stat) == 0) {
+    if (stat(query_name, &file_stat) == 0) {
         if (S_ISREG(file_stat.st_mode)) {
-            log_debug(logger, "Archivo de query validado: %s", query_path);
+            log_debug(logger, "Archivo de query validado: %s", query_name);
             return 0;
         } else {
-            log_error(logger, "El path especificado no es un archivo regular: %s", query_path);
+            log_error(logger, "El path especificado no es un archivo regular: %s", query_name);
             return -1;
         }
     } else {
-        log_error(logger, "No se puede acceder al archivo de query: %s", query_path);
+        log_error(logger, "No se puede acceder al archivo de query: %s", query_name);
         return -1;
     }
 }
