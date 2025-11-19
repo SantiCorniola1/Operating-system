@@ -43,7 +43,7 @@ typedef enum
     OP_FLUSH= 27,
     OP_END= 28,
 
-    DESALOJO = 49,
+    DESALOJO=49,
     ENVIO_READ=50,
     END_COMAND=51,
     TAG_INEXISTENTE=52,
@@ -51,11 +51,15 @@ typedef enum
     ESPACIO_INSUFICIENTE=54,
     ESCRITURA_NO_PERMITIDA=55,
     LECTURA_O_ESCRITURA_FUERA_DE_LIMITE=56,
+    DISC=57,
 
     // A definir
     OP_READ_BLOCK = 80,
     OP_WRITE_BLOCK = 81
 
+    
+
+    
 
 } op_code_t;
 

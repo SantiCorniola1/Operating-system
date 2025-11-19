@@ -17,6 +17,7 @@ t_master_config* leer_config_master(char* config_path, t_log* logger) {
     
     // Leer puerto de escucha
     if (config_has_property(config_file, "PUERTO_ESCUCHA")) {
+        config->puerto_escucha = malloc(strlen(config_get_string_value(config_file, "PUERTO_ESCUCHA")) + 1);
         strcpy(config->puerto_escucha, config_get_string_value(config_file, "PUERTO_ESCUCHA"));
         log_debug(logger, "Puerto de escucha configurado: %s", config->puerto_escucha);
     } else {
@@ -28,10 +29,13 @@ t_master_config* leer_config_master(char* config_path, t_log* logger) {
     
     // Leer algoritmo de planificación
     if (config_has_property(config_file, "ALGORITMO_PLANIFICACION")) {
-        config->algoritmo_planificacion = config_get_string_value(config_file, "ALGORITMO_PLANIFICACION");
+        const char* algo_temp = config_get_string_value(config_file, "ALGORITMO_PLANIFICACION");
+        config->algoritmo_planificacion = malloc(strlen(algo_temp) + 1);
+        strcpy(config->algoritmo_planificacion, algo_temp);
         log_debug(logger, "Algoritmo de planificación configurado: %s", config->algoritmo_planificacion);
     } else {
         log_error(logger, "No se encontró la propiedad ALGORITMO_PLANIFICACION en el archivo de configuración");
+        free(config->puerto_escucha);
         free(config);
         config_destroy(config_file);
         return NULL;
@@ -75,6 +79,12 @@ t_master_config* leer_config_master(char* config_path, t_log* logger) {
 
 void destruir_config_master(t_master_config* config) {
     if (config != NULL) {
+        if (config->puerto_escucha != NULL) {
+            free(config->puerto_escucha);
+        }
+        if (config->algoritmo_planificacion != NULL) {
+            free(config->algoritmo_planificacion);
+        }
         if (config->log_level != NULL) {
             free(config->log_level);
         }

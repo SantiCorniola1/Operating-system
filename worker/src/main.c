@@ -20,7 +20,7 @@ int main(int argc, char* argv[]) {
     // int worker_id = atoi(argv[2]);
 
      char* config_path = "src/Config/worker.config";
-     int worker_id = 1;
+     int worker_id = 2;
 
     // Crear logger
     char log_name[50];

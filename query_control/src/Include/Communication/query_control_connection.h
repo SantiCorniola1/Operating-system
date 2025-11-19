@@ -11,7 +11,7 @@
 // Estructura para mantener la información de la query y conexión
 typedef struct {
     int socket_master;
-    char* query_path;
+    char* query_name;
     int prioridad;
     t_log* logger;
     char* ip_master;
@@ -22,13 +22,13 @@ typedef struct {
  * @brief Inicializa la conexión del query control con el master
  * @param ip_master IP del módulo Master
  * @param puerto_master Puerto del módulo Master
- * @param query_path Path del archivo de query
+ * @param query_name Path del archivo de query
  * @param prioridad Prioridad de la query
  * @param logger Logger para registrar eventos
  * @return t_query_control_connection* Estructura con la conexión, NULL en caso de error
  */
 t_query_control_connection* query_control_init_connection(char* ip_master, char* puerto_master,
-                                                        char* query_path, int prioridad, t_log* logger);
+                                                        char* query_name, int prioridad, t_log* logger);
 
 /**
  * @brief Conecta al query control con el módulo Master
