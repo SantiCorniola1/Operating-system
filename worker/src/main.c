@@ -73,9 +73,9 @@ int main(int argc, char* argv[]) {
 
     // Inicializar la estructura de la query
     query_request = malloc(sizeof(t_query_request));
-    query_request->query_id = 1;
-    query_request->query_name = "query_ejemplo";
-    query_request->pc = 0;
+    //query_request->query_id = 1;
+    //query_request->query_name = "query_ejemplo";
+    //query_request->pc = 0;
 
     // Inicializar semáforos
     init_worker_semaphores();
@@ -100,6 +100,8 @@ int main(int argc, char* argv[]) {
             break;
         }
         set_query_exit_status(1); // Reiniciar el estado de salida de la query
+
+        log_debug(logger, "Iniciando ejecución de la query %s en Worker %d, PC: %d", query_request->query_name, worker_id, query_request->pc);
         while (get_query_exit_status() && get_connections_status())
         {
             // Obtengo la clave del diccionario como string
@@ -108,6 +110,7 @@ int main(int argc, char* argv[]) {
             t_instruction* instruction = dictionary_get(query_instructions, key);
             if (instruction == NULL) {
                 log_debug(logger, "No hay más instrucciones para ejecutar en la query %s", query_request->query_name);
+                return EXIT_FAILURE;
             }
             if(process_instruction(instruction, connections, logger) != 0) {
                 log_error(logger, "Error al procesar instrucción en Worker %d", worker_id);

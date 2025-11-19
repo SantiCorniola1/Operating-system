@@ -9,6 +9,8 @@ int parse_file(t_query_request* query_request, t_dictionary* query_instructions)
     char query_path[len];
     snprintf(query_path, sizeof(query_path), "%s/%s", config_path_queries(), query_request->query_name);
 
+    printf("Parsing file at path: %s\n", query_path);
+
     FILE* file = fopen(query_path, "r");
     if (file == NULL) {
         perror("Error al abrir el archivo de la query");
@@ -19,7 +21,7 @@ int parse_file(t_query_request* query_request, t_dictionary* query_instructions)
     int line_number = 0;
 
     while (fgets(line, sizeof(line), file)) {
-        line_number++;
+        
 
         // Saco el \n final si está
         line[strcspn(line, "\n")] = '\0';
@@ -49,11 +51,14 @@ int parse_file(t_query_request* query_request, t_dictionary* query_instructions)
         // Clave del diccionario
         char key[12];
         snprintf(key, sizeof(key), "%d", line_number);
+        
 
         // Según la lib de diccionario que uses:
         // - Si NO copia la clave internamente, hacé strdup(key).
         // - Si SÍ la copia, podés pasar key directamente.
         dictionary_put(query_instructions, strdup(key), instruction);
+
+        line_number++;
     }
 
     fclose(file);

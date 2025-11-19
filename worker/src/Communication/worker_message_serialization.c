@@ -41,15 +41,6 @@ int deserialize_query(t_query_request* query_request, int socket_master)
     offset += query_name_length;
 
     memcpy(&query_request->pc, paquete->buffer->stream + offset, sizeof(uint32_t));
-    
-    printf("query_name_recibido: %s\n", query_request->query_name);
-
-    // Creo el Path de la Query
-    size_t len = strlen(config_path_queries()) 
-           + strlen(query_request->query_name) 
-           + 2; // 1 para '/', 1 para '\0'
-    char query_path[len];
-    snprintf(query_path, sizeof(query_path), "%s/%s", config_path_queries(), query_request->query_name);
 
     free(paquete->buffer->stream);
     free(paquete->buffer);
