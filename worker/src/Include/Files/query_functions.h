@@ -17,7 +17,6 @@ int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_lo
 int inst_commit(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
 int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
 int inst_end(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
-void split_file_tag(const char* param, char** file, char** tag);
 
 
 #endif /* QUERY_FUNCTIONS_H_ */

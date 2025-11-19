@@ -119,7 +119,6 @@ int main(int argc, char* argv[]) {
                     log_error(logger, "Error al serializar query para el Master en Worker %d", worker_id);
                     set_connections_status(0);
                 }
-                break;
             }
             query_request->pc++;
         }

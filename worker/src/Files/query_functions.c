@@ -60,11 +60,8 @@ int process_instruction(t_instruction* instruction, t_worker_connections* connec
 
 
 int inst_read(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
-    // READ <FILE:TAG> <BASE> <SIZE>
-    char *file=NULL, *tag=NULL;
-    split_file_tag(instruction->param1, &file, &tag);
-    uint32_t base = (uint32_t)atoi(instruction->param2);
-    uint32_t size = (uint32_t)atoi(instruction->param3);
+    uint32_t base = (uint32_t)atoi(instruction->param3);
+    uint32_t size = (uint32_t)atoi(instruction->param4);
 
     t_list* parts = split_in_pages(base, size);
     void* out = malloc(size);
@@ -72,11 +69,21 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
 
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
-        page_entry_t* pe = mm_get_or_load_page(file, tag, s->logical_page, connections->socket_storage, logger);
-        if (!pe) { log_error(logger, "READ: no se pudo cargar pag %u", s->logical_page); goto fail; }
+        page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections->socket_storage, logger);
+        if (!pe) 
+        { 
+            log_error(logger, "READ: no se pudo cargar pag %u", s->logical_page); 
+            if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
+            if (out) free(out);
+            return EXIT_FAILURE; 
+        }
 
         // retardo y copia
-        if (memory_read((uint32_t)pe->frame, s->in_page_offset, s->length_in_this_page, (uint8_t*)out + written) != EXIT_SUCCESS) goto fail;
+        if (memory_read((uint32_t)pe->frame, s->in_page_offset, s->length_in_this_page, (uint8_t*)out + written) != EXIT_SUCCESS) {
+            if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
+            if (out) free(out);
+            return EXIT_FAILURE;
+        }
 
         // log acceso físico (opcional/DEBUG) y avance
         log_info(logger, "Query %d: Acción: LEER - Dirección Física: frame=%d+%u - Valor: <bin:%u bytes>",
@@ -88,7 +95,9 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
     // enviar lectura al Master (ya tenés send del opcode; aquí solo ejemplo simple)
     if (send(connections->socket_master, out, size, 0) <= 0) {
         log_error(logger, "READ: error enviando datos al Master");
-        goto fail;
+        if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
+        if (out) free(out);
+        return EXIT_FAILURE;
     }
 
     // logs mínimos
@@ -97,22 +106,14 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
     // cleanup
     for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
     list_destroy(parts);
-    free(out); free(file); free(tag);
+    free(out);
     return EXIT_SUCCESS;
-
-fail:
-    if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
-    if (out) free(out);
-    free(file); free(tag);
-    return EXIT_FAILURE;
 }
 
 int inst_write(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // WRITE <FILE:TAG> <BASE> <CONTENIDO>
-    char *file=NULL, *tag=NULL;
-    split_file_tag(instruction->param1, &file, &tag);
-    uint32_t base = (uint32_t)atoi(instruction->param2);
-    const char* contenido = instruction->param3;
+    uint32_t base = (uint32_t)atoi(instruction->param3);
+    const char* contenido = instruction->param4;
     uint32_t size = (uint32_t)strlen(contenido);
 
     t_list* parts = split_in_pages(base, size);
@@ -120,10 +121,18 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, t_
 
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
-        page_entry_t* pe = mm_get_or_load_page(file, tag, s->logical_page, connections->socket_storage, logger);
-        if (!pe) { log_error(logger, "WRITE: no se pudo cargar pag %u", s->logical_page); goto fail; }
+        page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections->socket_storage, logger);
+        if (!pe) 
+        { 
+            log_error(logger, "WRITE: no se pudo cargar pag %u", s->logical_page); 
+            if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
+            return EXIT_FAILURE; 
+        }
 
-        if (memory_write((uint32_t)pe->frame, s->in_page_offset, (const uint8_t*)contenido + consumed, s->length_in_this_page) != EXIT_SUCCESS) goto fail;
+        if (memory_write((uint32_t)pe->frame, s->in_page_offset, (const uint8_t*)contenido + consumed, s->length_in_this_page) != EXIT_SUCCESS) {
+            if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
+            return EXIT_FAILURE;
+        }
 
         // marcar dirty + logs
         pe->modified = true;
@@ -137,13 +146,7 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, t_
 
     for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
     list_destroy(parts);
-    free(file); free(tag);
     return EXIT_SUCCESS;
-
-fail:
-    if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
-    free(file); free(tag);
-    return EXIT_FAILURE;
 }
 
 int inst_delete(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
@@ -233,17 +236,13 @@ int inst_commit(t_instruction* instruction, t_worker_connections* connections, t
 }
 int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // FLUSH <FILE:TAG>
-    char *file=NULL, *tag=NULL;
-    split_file_tag(instruction->param1, &file, &tag);
 
-    if (mm_flush_file_tag(file, tag, connections->socket_storage, logger) != EXIT_SUCCESS) {
-        log_error(logger, "FLUSH: fallo al persistir %s:%s", file, tag);
-        free(file); free(tag);
+    if (mm_flush_file_tag(instruction->param1, instruction->param2, connections->socket_storage, logger) != EXIT_SUCCESS) {
+        log_error(logger, "FLUSH: fallo al persistir %s:%s", instruction->param1, instruction->param2);
         return EXIT_FAILURE;
     }
 
     log_info(logger, "## Query %d: - Instrucción realizada: FLUSH", connections->worker_id); // :contentReference[oaicite:17]{index=17}
-    free(file); free(tag);
     return EXIT_SUCCESS;
 }
 int inst_end(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
@@ -303,11 +302,11 @@ int receive_response_from_storage(t_worker_connections* connections, t_log* logg
 }
 
 
-void split_file_tag(const char* param, char** file, char** tag) {
-    char* p = strdup(param);
-    char* sep = strchr(p, ':');
-    *sep = '\0';
-    *file = strdup(p);
-    *tag  = strdup(sep+1);
-    free(p);
-}
+// void split_file_tag(const char* param, char** file, char** tag) {
+//     char* p = strdup(param);
+//     char* sep = strchr(p, ':');
+//     *sep = '\0';
+//     *file = strdup(p);
+//     *tag  = strdup(sep+1);
+//     free(p);
+// }
