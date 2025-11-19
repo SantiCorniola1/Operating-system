@@ -28,16 +28,21 @@ int deserialize_query(t_query_request* query_request, int socket_master)
     }
     // Deserializar query_id, tamaño de nombre de la query, nombre de la query y PC
     
-    memcpy(&query_request->query_id, paquete->buffer->stream, sizeof(uint32_t));
+    uint32_t offset = 0;
+    memcpy(&query_request->query_id, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
-    uint32_t query_name_length;
-    memcpy(&query_name_length, paquete->buffer->stream, sizeof(uint32_t));
+    uint32_t query_name_length = 0;
+    memcpy(&query_name_length, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
-    query_request->query_name = malloc(query_name_length + 1);
-    memcpy(query_request->query_name, paquete->buffer->stream + sizeof(uint32_t), query_name_length);
-    query_request->query_name[query_name_length] = '\0';
+    query_request->query_name = malloc(query_name_length);
+    memcpy(query_request->query_name, paquete->buffer->stream + offset, query_name_length);
+    offset += query_name_length;
+
+    memcpy(&query_request->pc, paquete->buffer->stream + offset, sizeof(uint32_t));
     
-    memcpy(&(query_request->pc), paquete->buffer->stream + sizeof(uint32_t) + query_name_length, sizeof(uint32_t));
+    printf("query_name_recibido: %s\n", query_request->query_name);
 
     // Creo el Path de la Query
     size_t len = strlen(config_path_queries()) 

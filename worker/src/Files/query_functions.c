@@ -60,6 +60,13 @@ int process_instruction(t_instruction* instruction, t_worker_connections* connec
 
 
 int inst_read(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
+
+    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+           instruction->param1 ? instruction->param1 : "NULL",
+           instruction->param2 ? instruction->param2 : "NULL",
+           instruction->param3 ? instruction->param3 : "NULL",
+           instruction->param4 ? instruction->param4 : "NULL");
+    return EXIT_SUCCESS;
     uint32_t base = (uint32_t)atoi(instruction->param3);
     uint32_t size = (uint32_t)atoi(instruction->param4);
 
@@ -112,6 +119,12 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
 
 int inst_write(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // WRITE <FILE:TAG> <BASE> <CONTENIDO>
+    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+           instruction->param1 ? instruction->param1 : "NULL",
+           instruction->param2 ? instruction->param2 : "NULL",
+           instruction->param3 ? instruction->param3 : "NULL",
+           instruction->param4 ? instruction->param4 : "NULL");
+    return EXIT_SUCCESS;
     uint32_t base = (uint32_t)atoi(instruction->param3);
     const char* contenido = instruction->param4;
     uint32_t size = (uint32_t)strlen(contenido);
@@ -151,6 +164,12 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, t_
 
 int inst_delete(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para DELETE
+    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+           instruction->param1 ? instruction->param1 : "NULL",
+           instruction->param2 ? instruction->param2 : "NULL",
+           instruction->param3 ? instruction->param3 : "NULL",
+           instruction->param4 ? instruction->param4 : "NULL");
+    return EXIT_SUCCESS;
     log_debug(logger, "Ejecutando función inst_delete con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
@@ -168,6 +187,12 @@ int inst_delete(t_instruction* instruction, t_worker_connections* connections, t
 
 int inst_create(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para CREATE
+    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+           instruction->param1 ? instruction->param1 : "NULL",
+           instruction->param2 ? instruction->param2 : "NULL",
+           instruction->param3 ? instruction->param3 : "NULL",
+           instruction->param4 ? instruction->param4 : "NULL");
+    return EXIT_SUCCESS;
 
     log_debug(logger, "Ejecutando función inst_create con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
@@ -184,6 +209,13 @@ int inst_create(t_instruction* instruction, t_worker_connections* connections, t
 }
 int inst_truncate(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para TRUNCATE
+    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+           instruction->param1 ? instruction->param1 : "NULL",
+           instruction->param2 ? instruction->param2 : "NULL",
+           instruction->param3 ? instruction->param3 : "NULL",
+           instruction->param4 ? instruction->param4 : "NULL");
+    return EXIT_SUCCESS;
+
     log_debug(logger, "Ejecutando función inst_truncate con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
@@ -199,6 +231,12 @@ int inst_truncate(t_instruction* instruction, t_worker_connections* connections,
 }
 int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para TAG
+    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+           instruction->param1 ? instruction->param1 : "NULL",
+           instruction->param2 ? instruction->param2 : "NULL",
+           instruction->param3 ? instruction->param3 : "NULL",
+           instruction->param4 ? instruction->param4 : "NULL");
+    return EXIT_SUCCESS;
     log_debug(logger, "Ejecutando función inst_tag con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
@@ -215,6 +253,12 @@ int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_lo
 
 int inst_commit(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para COMMIT
+    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+           instruction->param1 ? instruction->param1 : "NULL",
+           instruction->param2 ? instruction->param2 : "NULL",
+           instruction->param3 ? instruction->param3 : "NULL",
+           instruction->param4 ? instruction->param4 : "NULL");
+    return EXIT_SUCCESS;
     log_debug(logger, "Ejecutando función inst_commit con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
@@ -236,6 +280,12 @@ int inst_commit(t_instruction* instruction, t_worker_connections* connections, t
 }
 int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // FLUSH <FILE:TAG>
+    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+           instruction->param1 ? instruction->param1 : "NULL",
+           instruction->param2 ? instruction->param2 : "NULL",
+           instruction->param3 ? instruction->param3 : "NULL",
+           instruction->param4 ? instruction->param4 : "NULL");
+    return EXIT_SUCCESS;
 
     if (mm_flush_file_tag(instruction->param1, instruction->param2, connections->socket_storage, logger) != EXIT_SUCCESS) {
         log_error(logger, "FLUSH: fallo al persistir %s:%s", instruction->param1, instruction->param2);
@@ -247,6 +297,13 @@ int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_
 }
 int inst_end(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para END
+    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+           instruction->param1 ? instruction->param1 : "NULL",
+           instruction->param2 ? instruction->param2 : "NULL",
+           instruction->param3 ? instruction->param3 : "NULL",
+           instruction->param4 ? instruction->param4 : "NULL");
+    set_query_exit_status(0); // Indicar que la query debe finalizar
+    return EXIT_SUCCESS;
     log_debug(logger, "Ejecutando función inst_end con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",

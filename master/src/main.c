@@ -51,9 +51,14 @@ int main(int argc, char* argv[]) {
     sts_args_t planificador_args = {
         .logger = logger,
         .master_config = config,
-        .running_flag = &planificador_running
+        .running_flag = &planificador_running,
+        .aging_time = config->tiempo_aging
     };
+    planificador_args.algoritmo = malloc(sizeof(config->algoritmo_planificacion)); 
+    strcpy(planificador_args.algoritmo, config->algoritmo_planificacion);
 
+
+   
     // Iniciar el planificador
     if (pthread_create(&planificador_thread, NULL, short_term_scheduler_loop, &planificador_args) != 0) {
         log_error(logger, "Error al crear el hilo del planificador");
@@ -68,7 +73,8 @@ int main(int argc, char* argv[]) {
     aging_args_t aging_args = {
         .logger = logger,
         .master_config = config,
-        .running_flag = &planificador_running
+        .running_flag = &planificador_running,
+        .aging_time = config->tiempo_aging
     };
 
     if (pthread_create(&aging_thread, NULL, aging_loop, &aging_args) != 0) {

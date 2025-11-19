@@ -273,12 +273,11 @@ static querys_conectadas_t* get_next_process_priority(int aging_time, t_log *log
 }
 
 // Función para verificar si una query puede ser ejecutada
-static bool can_execute_query(querys_conectadas_t* query, const char* algoritmo, t_log* logger) {
+static bool can_execute_query(querys_conectadas_t* query, char* algoritmo, t_log* logger) {
     if (query == NULL) {
         log_error(logger, "Query NULL en can_execute_query");
         return false;
     }
-
     // Para FIFO, solo verificamos si hay workers disponibles
     if (strcmp(algoritmo, "FIFO") == 0) {
         workers_conectados_t* available_worker = find_available_worker();
@@ -336,31 +335,75 @@ static void execute_query(querys_conectadas_t* query, t_log* logger) {
     }
 }
 
-void send_query_to_worker(int socket_worker, querys_conectadas_t* query, t_log* logger) {
-    log_debug(logger, "Enviando query PID %d al worker en socket %d", query->pid, socket_worker);
-    if (send(socket_worker, &query->pid, sizeof(int), 0) == -1) {
-        log_error(logger, "Error al enviar PID de la query al worker");
-        return;
-    }
-    int query_size = strlen(query->query_name) + 1; // +1 para el carácter nulo
-
-    if (send(socket_worker, &query_size, sizeof(int), 0) == -1) {
-        log_error(logger, "Error al enviar tamaño del mensaje de exit");
-        return;
+// ...existing code...
+static int serialize_and_send_query(int socket_worker, querys_conectadas_t* query, t_log* logger) {
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete){
+        return EXIT_FAILURE;
     }
 
-    if (send(socket_worker, query->query_name, query_size, 0) == -1) {
-        log_error(logger, "Error al enviar mensaje de exit");
-        return;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer)
+    {
+        free(paquete);
+        return EXIT_FAILURE;
     }
 
-    if (send(socket_worker, &query->pc, sizeof(int), 0) == -1) {
-        log_error(logger, "Error al enviar pc de la query al worker");
-        return;
+    uint32_t query_name_length = strlen(query->query_name);
+
+    // Calcular el tamaño del stream
+    paquete->buffer->stream_size = sizeof(uint32_t) + sizeof(uint32_t) + query_name_length + sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream)
+    {
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
     }
-   
-    
+
+    // Serializar PID, tamaño de nombre de la query, nombre de la query y PC
+    memcpy(paquete->buffer->stream, &query->pid, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + sizeof(uint32_t), &query_name_length, sizeof(uint32_t));
+    printf("query_name_enviado: %s\n", query->query_name);
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t), query->query_name, query_name_length);
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + query_name_length, &query->pc, sizeof(uint32_t));
+
+    // Enviar tamaño del stream
+    if (send(socket_worker, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar stream
+    if (send(socket_worker, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    return EXIT_SUCCESS;
 }
+
+void send_query_to_worker(int socket_worker, querys_conectadas_t* query, t_log* logger) {
+    log_debug(logger, "Serializando y enviando query PID %d al worker %d", query->pid, socket_worker);
+
+    op_code_t op_code = QUERY_REQUEST;
+    if (send(socket_worker, &op_code, sizeof(op_code_t), 0) == -1) {
+        log_error(logger, "PID %d: error al enviar op_code", query->pid);
+        return;
+    }
+
+    if (serialize_and_send_query(socket_worker, query, logger) == EXIT_FAILURE) {
+        log_error(logger, "PID %d: error al serializar query", query->pid);
+    }
+}
+
+
 
 querys_conectadas_t* remove_from_READY_list_by_pid(int pid, t_log* logger) {
     pthread_mutex_lock(&mutex_ready);
@@ -410,12 +453,13 @@ static bool should_continue_execution(bool* kernel_running_flag, t_log* logger) 
     return true;
 }
 
-void process_READY_list(const char* algoritmo,int aging_time, t_log* logger) {
+void process_READY_list(char* algoritmo,int aging_time, t_log* logger) {
     querys_conectadas_t* next_process = NULL;
     
     if (strcmp(algoritmo, "FIFO") == 0) {
         next_process = get_next_process_fifo(logger);
     } else if (strcmp(algoritmo, "PRIORIDADES") == 0) {
+        log_debug(logger, "Procesando READY con algoritmo PRIORIDADES");
         next_process = get_next_process_priority(aging_time,logger);
     } else {
         log_error(logger, "Algoritmo de planificación desconocido: %s", algoritmo);
@@ -427,8 +471,9 @@ void process_READY_list(const char* algoritmo,int aging_time, t_log* logger) {
         return;
     }
     printf("Proceso seleccionado PID %d con prioridad %d\n", next_process->pid, next_process->prioridad);
+    
 
-    if (can_execute_query(algoritmo,next_process, logger)) {
+    if (can_execute_query(next_process,algoritmo, logger)) {
         printf("Ejecutando proceso PID %d\n", next_process->pid);
         execute_query(next_process, logger);
     } else {
@@ -443,8 +488,8 @@ void *short_term_scheduler_loop(void *void_args) {
     sts_args_t *actual_args = (sts_args_t *)void_args;
     t_log *logger = actual_args->logger;
     t_master_config *config = actual_args->master_config;
-    const char* algoritmo = config->algoritmo_planificacion;
-    int aging_time = config->tiempo_aging;
+    char* algoritmo = actual_args->algoritmo;
+    int aging_time = actual_args->aging_time;
 
     log_debug(logger, "STS: Iniciado con algoritmo: %s", algoritmo);
 
@@ -456,7 +501,7 @@ void *short_term_scheduler_loop(void *void_args) {
         
         sem_wait(&planificador_sem);
 
-        log_debug(logger, "STS: Activación recibida. Procesando cola READY...");
+        log_debug(logger, "STS: Activación recibida. Procesando cola READY con algoritmo %s...",algoritmo);
 
         if (!is_READY_list_empty()) {
             process_READY_list(algoritmo,aging_time, logger);

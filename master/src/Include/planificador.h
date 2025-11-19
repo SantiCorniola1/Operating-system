@@ -20,6 +20,8 @@ typedef struct {
     t_log* logger;
     t_master_config* master_config;
     bool* running_flag;
+    char* algoritmo;
+    int aging_time;
 } sts_args_t;
 
 // Funciones de inicialización y destrucción

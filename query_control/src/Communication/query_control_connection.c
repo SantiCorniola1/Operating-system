@@ -6,12 +6,6 @@ t_query_control_connection* query_control_init_connection(char* ip_master, char*
 {
     log_info(logger, "Inicializando conexión Query Control");
 
-    // Validar que el archivo de query existe
-    if (query_control_validate_query_file(query_name, logger) != 0) {
-        log_error(logger, "El archivo de query no existe: %s", query_name);
-        return NULL;
-    }
-
     t_query_control_connection* connection = malloc(sizeof(t_query_control_connection));
     if (connection == NULL) {
         log_error(logger, "Error al asignar memoria para conexión del query control");
