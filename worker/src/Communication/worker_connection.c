@@ -1,10 +1,11 @@
 #include "../Include/Communication/worker_connection.h"
 #include "../Include/Communication/worker_communication_handler.h"
+#include "../Include/worker_config.h"
+#include "Include/worker_flags.h"
 
-t_worker_connections* worker_init_connections(int worker_id, char* ip_storage, char* puerto_storage,
-                                            char* ip_master, char* puerto_master, t_log* logger)
+t_worker_connections* worker_init_connections(int worker_id, t_log* logger)
 {
-    log_info(logger, "Inicializando conexiones para Worker %d", worker_id);
+    log_debug(logger, "Inicializando conexiones para Worker %d", worker_id);
 
     t_worker_connections* connections = malloc(sizeof(t_worker_connections));
     if (connections == NULL) {
@@ -17,9 +18,9 @@ t_worker_connections* worker_init_connections(int worker_id, char* ip_storage, c
     connections->socket_storage = -1;
     connections->socket_master = -1;
 
-    // PASO 1: Conectar al Storage primero (según consigna)
-    log_info(logger, "Conectando Worker %d al Storage...", worker_id);
-    connections->socket_storage = worker_connect_to_storage(ip_storage, puerto_storage, worker_id, logger);
+    // PASO 1: Conectar al Storage primero 
+    log_debug(logger, "Conectando Worker %d al Storage...", worker_id);
+    connections->socket_storage = worker_connect_to_storage(worker_id, logger);
     if (connections->socket_storage == -1) {
         log_error(logger, "Error al conectar Worker %d al Storage", worker_id);
         free(connections);
@@ -27,8 +28,8 @@ t_worker_connections* worker_init_connections(int worker_id, char* ip_storage, c
     }
 
     // PASO 2: Conectar al Master después del Storage
-    log_info(logger, "Conectando Worker %d al Master...", worker_id);
-    connections->socket_master = worker_connect_to_master(ip_master, puerto_master, worker_id, logger);
+    log_debug(logger, "Conectando Worker %d al Master...", worker_id);
+    connections->socket_master = worker_connect_to_master(worker_id, logger);
     if (connections->socket_master == -1) {
         log_error(logger, "Error al conectar Worker %d al Master", worker_id);
         close(connections->socket_storage);
@@ -37,11 +38,16 @@ t_worker_connections* worker_init_connections(int worker_id, char* ip_storage, c
     }
 
     log_info(logger, "Worker %d conectado exitosamente a Storage y Master", worker_id);
+
+    set_connections_status(1); // Conexiones exitosas
+
     return connections;
 }
 
-int worker_connect_to_storage(char* ip_storage, char* puerto_storage, int worker_id, t_log* logger)
+int worker_connect_to_storage(int worker_id, t_log* logger)
 {
+    char* ip_storage = config_ip_storage();
+    char* puerto_storage = config_puerto_storage();
     log_debug(logger, "Worker %d intentando conectar a Storage en %s:%s", worker_id, ip_storage, puerto_storage);
 
     // Crear socket cliente
@@ -57,13 +63,21 @@ int worker_connect_to_storage(char* ip_storage, char* puerto_storage, int worker
         close(socket_storage);
         return -1;
     }
-
+    // Recibir tamaño de bloque
+    if(worker_receive_tam_bloque(socket_storage,logger,worker_id) != 0){
+        log_error(logger, "Worker %d: Error al recibir tamaño de bloque desde Storage", worker_id);
+        close(socket_storage);
+        return -1;
+    }
     log_info(logger, "## Worker %d conectado exitosamente al Storage", worker_id);
     return socket_storage;
 }
 
-int worker_connect_to_master(char* ip_master, char* puerto_master, int worker_id, t_log* logger)
+int worker_connect_to_master(int worker_id, t_log* logger)
 {
+    char* ip_master = config_ip_master();
+    char* puerto_master = config_puerto_master();
+
     log_debug(logger, "Worker %d intentando conectar a Master en %s:%s", worker_id, ip_master, puerto_master);
 
     // Crear socket cliente

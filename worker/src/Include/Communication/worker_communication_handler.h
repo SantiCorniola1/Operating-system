@@ -5,6 +5,11 @@
 #include <pthread.h>
 #include "utils/utils.h"
 #include "worker_connection.h"
+#include "Include/worker_config.h"
+#include "Include/worker_flags.h"
+#include "Include/Communication/worker_message_serialization.h"
+#include "Include/worker_semaphores.h"
+#include "Include/worker_main.h"
 
 /**
  * @brief Maneja la comunicación con el Master en un hilo separado
@@ -61,5 +66,9 @@ int worker_handshake_storage(int socket_storage, int worker_id, t_log* logger);
  * @return int 0 si es exitoso, -1 en caso de error
  */
 int worker_handshake_master(int socket_master, int worker_id, t_log* logger);
+
+int worker_receive_tam_bloque(int socket_storage, t_log* logger, int worker_id);
+
+int worker_wait_for_master_requests(t_worker_request* worker_request);
 
 #endif /* WORKER_COMMUNICATION_HANDLER_H_ */

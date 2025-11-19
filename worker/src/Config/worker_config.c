@@ -1,18 +1,22 @@
 #include "../Include/worker_config.h"
 
-t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
+t_worker_config* config;
+static uint32_t tam_bloque;
+
+
+int init_config_worker(char* config_path, t_log* logger) {
     t_config* config_file = config_create(config_path);
 
     if (config_file == NULL) {
         log_error(logger, "No se pudo leer el archivo de configuración en: %s", config_path);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
-    t_worker_config* config = malloc(sizeof(t_worker_config));
+    config = malloc(sizeof(t_worker_config));
     if (config == NULL) {
         log_error(logger, "Error al asignar memoria para la configuración");
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     // Leer IP del Master
@@ -21,17 +25,17 @@ t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
         config->ip_master = malloc(strlen(ip_master_temp) + 1);
         if (config->ip_master == NULL) {
             log_error(logger, "Error al asignar memoria para IP_MASTER");
-            free(config);
+            destruir_config_worker();
             config_destroy(config_file);
-            return NULL;
+            return EXIT_FAILURE;
         }
         strcpy(config->ip_master, ip_master_temp);
         log_debug(logger, "IP Master configurado: %s", config->ip_master);
     } else {
         log_error(logger, "No se encontró la propiedad IP_MASTER en el archivo de configuración");
-        free(config);
+        destruir_config_worker();
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     // Leer Puerto del Master
@@ -40,19 +44,17 @@ t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
         config->puerto_master = malloc(strlen(puerto_master_temp) + 1);
         if (config->puerto_master == NULL) {
             log_error(logger, "Error al asignar memoria para PUERTO_MASTER");
-            free(config->ip_master);
-            free(config);
+            destruir_config_worker();
             config_destroy(config_file);
-            return NULL;
+            return EXIT_FAILURE;
         }
         strcpy(config->puerto_master, puerto_master_temp);
         log_debug(logger, "Puerto Master configurado: %s", config->puerto_master);
     } else {
         log_error(logger, "No se encontró la propiedad PUERTO_MASTER en el archivo de configuración");
-        free(config->ip_master);
-        free(config);
+        destruir_config_worker();
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     // Leer IP del Storage
@@ -61,21 +63,17 @@ t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
         config->ip_storage = malloc(strlen(ip_storage_temp) + 1);
         if (config->ip_storage == NULL) {
             log_error(logger, "Error al asignar memoria para IP_STORAGE");
-            free(config->ip_master);
-            free(config->puerto_master);
-            free(config);
+            destruir_config_worker();
             config_destroy(config_file);
-            return NULL;
+            return EXIT_FAILURE;
         }
         strcpy(config->ip_storage, ip_storage_temp);
         log_debug(logger, "IP Storage configurado: %s", config->ip_storage);
     } else {
         log_error(logger, "No se encontró la propiedad IP_STORAGE en el archivo de configuración");
-        free(config->ip_master);
-        free(config->puerto_master);
-        free(config);
+        destruir_config_worker();
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     // Leer Puerto del Storage
@@ -84,23 +82,17 @@ t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
         config->puerto_storage = malloc(strlen(puerto_storage_temp) + 1);
         if (config->puerto_storage == NULL) {
             log_error(logger, "Error al asignar memoria para PUERTO_STORAGE");
-            free(config->ip_master);
-            free(config->puerto_master);
-            free(config->ip_storage);
-            free(config);
+            destruir_config_worker();
             config_destroy(config_file);
-            return NULL;
+            return EXIT_FAILURE;
         }
         strcpy(config->puerto_storage, puerto_storage_temp);
         log_debug(logger, "Puerto Storage configurado: %s", config->puerto_storage);
     } else {
         log_error(logger, "No se encontró la propiedad PUERTO_STORAGE en el archivo de configuración");
-        free(config->ip_master);
-        free(config->puerto_master);
-        free(config->ip_storage);
-        free(config);
+        destruir_config_worker();
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     // Leer tamaño de memoria
@@ -109,13 +101,9 @@ t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
         log_debug(logger, "Tamaño de memoria configurado: %d bytes", config->tam_memoria);
     } else {
         log_error(logger, "No se encontró la propiedad TAM_MEMORIA en el archivo de configuración");
-        free(config->ip_master);
-        free(config->puerto_master);
-        free(config->ip_storage);
-        free(config->puerto_storage);
-        free(config);
+        destruir_config_worker();
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     // Leer retardo de memoria
@@ -124,13 +112,9 @@ t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
         log_debug(logger, "Retardo de memoria configurado: %d ms", config->retardo_memoria);
     } else {
         log_error(logger, "No se encontró la propiedad RETARDO_MEMORIA en el archivo de configuración");
-        free(config->ip_master);
-        free(config->puerto_master);
-        free(config->ip_storage);
-        free(config->puerto_storage);
-        free(config);
+        destruir_config_worker();
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     // Leer algoritmo de reemplazo
@@ -139,25 +123,17 @@ t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
         config->algoritmo_reemplazo = malloc(strlen(algoritmo_reemplazo_temp) + 1);
         if (config->algoritmo_reemplazo == NULL) {
             log_error(logger, "Error al asignar memoria para ALGORITMO_REEMPLAZO");
-            free(config->ip_master);
-            free(config->puerto_master);
-            free(config->ip_storage);
-            free(config->puerto_storage);
-            free(config);
+            destruir_config_worker();
             config_destroy(config_file);
-            return NULL;
+            return EXIT_FAILURE;
         }
         strcpy(config->algoritmo_reemplazo, algoritmo_reemplazo_temp);
         log_debug(logger, "Algoritmo de reemplazo configurado: %s", config->algoritmo_reemplazo);
     } else {
         log_error(logger, "No se encontró la propiedad ALGORITMO_REEMPLAZO en el archivo de configuración");
-        free(config->ip_master);
-        free(config->puerto_master);
-        free(config->ip_storage);
-        free(config->puerto_storage);
-        free(config);
+        destruir_config_worker();
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     // Leer path de queries
@@ -166,27 +142,17 @@ t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
         config->path_queries = malloc(strlen(path_queries_temp) + 1);
         if (config->path_queries == NULL) {
             log_error(logger, "Error al asignar memoria para PATH_QUERIES");
-            free(config->ip_master);
-            free(config->puerto_master);
-            free(config->ip_storage);
-            free(config->puerto_storage);
-            free(config->algoritmo_reemplazo);
-            free(config);
+            destruir_config_worker();
             config_destroy(config_file);
-            return NULL;
+            return EXIT_FAILURE;
         }
         strcpy(config->path_queries, path_queries_temp);
         log_debug(logger, "Path de queries configurado: %s", config->path_queries);
     } else {
         log_error(logger, "No se encontró la propiedad PATH_QUERIES en el archivo de configuración");
-        free(config->ip_master);
-        free(config->puerto_master);
-        free(config->ip_storage);
-        free(config->puerto_storage);
-        free(config->algoritmo_reemplazo);
-        free(config);
+        destruir_config_worker();
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     // Leer nivel de log
@@ -195,38 +161,26 @@ t_worker_config* leer_config_worker(char* config_path, t_log* logger) {
         config->log_level = malloc(strlen(log_level_temp) + 1);
         if (config->log_level == NULL) {
             log_error(logger, "Error al asignar memoria para LOG_LEVEL");
-            free(config->ip_master);
-            free(config->puerto_master);
-            free(config->ip_storage);
-            free(config->puerto_storage);
-            free(config->algoritmo_reemplazo);
-            free(config->path_queries);
-            free(config);
+            destruir_config_worker();
             config_destroy(config_file);
-            return NULL;
+            return EXIT_FAILURE;
         }
         strcpy(config->log_level, log_level_temp);
         log_debug(logger, "Nivel de log configurado: %s", config->log_level);
     } else {
         log_error(logger, "No se encontró la propiedad LOG_LEVEL en el archivo de configuración");
-        free(config->ip_master);
-        free(config->puerto_master);
-        free(config->ip_storage);
-        free(config->puerto_storage);
-        free(config->algoritmo_reemplazo);
-        free(config->path_queries);
-        free(config);
+        destruir_config_worker();
         config_destroy(config_file);
-        return NULL;
+        return EXIT_FAILURE;
     }
 
     config_destroy(config_file);
     log_debug(logger, "Configuración del worker cargada exitosamente");
 
-    return config;
+    return EXIT_SUCCESS;
 }
 
-void destruir_config_worker(t_worker_config* config) {
+void destruir_config_worker() {
     if (config != NULL) {
         if (config->ip_master != NULL) {
             free(config->ip_master);
@@ -251,4 +205,40 @@ void destruir_config_worker(t_worker_config* config) {
         }
         free(config);
     }
+}
+
+char* config_ip_master(){
+    return config->ip_master;
+}
+char* config_puerto_master(){
+    return config->puerto_master;
+}
+char* config_ip_storage(){
+    return config->ip_storage;
+}
+char* config_puerto_storage(){
+    return config->puerto_storage;
+}
+int config_tam_memoria(){
+    return config->tam_memoria;
+}
+int config_retardo_memoria(){
+    return config->retardo_memoria;
+}
+char* config_algoritmo_reemplazo(){
+    return config->algoritmo_reemplazo;
+}
+char* config_path_queries(){
+    return config->path_queries;
+}
+char* config_log_level(){
+    return config->log_level;
+}
+
+// Realizo getter and setter para el tamaño de bloque
+uint32_t config_tam_bloque(){
+    return tam_bloque;
+}
+void set_config_tam_bloque(uint32_t nuevo_tam_bloque){
+    tam_bloque = nuevo_tam_bloque;
 }

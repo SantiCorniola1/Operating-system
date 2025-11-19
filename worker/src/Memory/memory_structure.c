@@ -1,0 +1,337 @@
+#include "Include/Memory/memory_structure.h"
+#include "Include/Communication/worker_message_serialization.h"
+#include <commons/collections/list.h>
+#include <commons/string.h>
+#include <string.h>
+
+
+real_memory_space_t* memory_space; 
+
+// --- Estado global de MMU ---
+static t_list* page_table = NULL;  // lista de page_entry_t*
+static bool use_clockm = false;
+static uint32_t clock_hand = 0;    // puntero de reloj
+
+// --- tiempo lógico para LRU (contador incremental) ---
+static uint64_t logical_time = 0;  // 
+static inline uint64_t next_tick(void) { return ++logical_time; } // 
+
+static int validate_access(uint32_t frame_index, uint32_t offset, uint32_t length);
+static void wait_memory_delay(void);
+
+int create_real_memory_space() {
+    uint32_t total_size = config_tam_memoria();
+    uint32_t page_size = config_tam_bloque();
+    memory_space = malloc(sizeof(real_memory_space_t));
+    if (memory_space == NULL)
+    {
+        return EXIT_FAILURE;
+    }
+    
+    // Alocar el espacio contiguo de memoria
+    memory_space->memory_space = malloc(total_size);
+    if (memory_space->memory_space == NULL) {
+        free(memory_space);
+        return EXIT_FAILURE;
+    }
+    
+    // Inicializar la memoria con ceros
+    memset(memory_space->memory_space, 0, total_size);
+    
+    memory_space->total_size = total_size;
+    memory_space->page_size = page_size;
+    memory_space->frame_count = total_size / page_size;
+    if (total_size % page_size != 0) {
+        memory_space->frame_count++; // Asegurar que haya un marco para el resto
+    }
+    
+    // Crear bitmap de marcos
+    memory_space->frame_bitmap = calloc(memory_space->frame_count, sizeof(bool));
+    if (memory_space->frame_bitmap == NULL) {
+        free(memory_space->memory_space);
+        free(memory_space);
+        return EXIT_FAILURE;
+    }
+    
+    // Inicializar mutex
+    if (pthread_mutex_init(&memory_space->memory_mutex, NULL) != 0) {
+        free(memory_space->frame_bitmap);
+        free(memory_space->memory_space);
+        free(memory_space);
+        return EXIT_FAILURE;
+    }
+    
+    return EXIT_SUCCESS;
+}
+
+void destroy_real_memory_space(void) {
+    if (memory_space == NULL) {
+        return;
+    }
+
+    pthread_mutex_destroy(&memory_space->memory_mutex);
+    free(memory_space->frame_bitmap);
+    free(memory_space->memory_space);
+    free(memory_space);
+    memory_space = NULL;
+}
+
+int reserve_frame(void) {
+    if (memory_space == NULL) {
+        return -1;
+    }
+
+    pthread_mutex_lock(&memory_space->memory_mutex);
+    for (uint32_t i = 0; i < memory_space->frame_count; i++) {
+        if (!memory_space->frame_bitmap[i]) {
+            memory_space->frame_bitmap[i] = true;
+            pthread_mutex_unlock(&memory_space->memory_mutex);
+            return (int)i;
+        }
+    }
+    pthread_mutex_unlock(&memory_space->memory_mutex);
+    return -1;
+}
+
+void release_frame(uint32_t frame_index) {
+    if (memory_space == NULL || frame_index >= memory_space->frame_count) {
+        return;
+    }
+
+    pthread_mutex_lock(&memory_space->memory_mutex);
+    memory_space->frame_bitmap[frame_index] = false;
+    memset((uint8_t*)memory_space->memory_space + frame_index * memory_space->page_size, 0, memory_space->page_size);
+    pthread_mutex_unlock(&memory_space->memory_mutex);
+}
+
+void* memory_frame_ptr(uint32_t frame_index) {
+    if (memory_space == NULL || frame_index >= memory_space->frame_count) {
+        return NULL;
+    }
+
+    return (uint8_t*)memory_space->memory_space + frame_index * memory_space->page_size;
+}
+
+int memory_read(uint32_t frame_index, uint32_t offset, uint32_t length, void* buffer) {
+    if (memory_space == NULL || buffer == NULL || validate_access(frame_index, offset, length) != 0) {
+        return EXIT_FAILURE;
+    }
+
+    wait_memory_delay();
+    pthread_mutex_lock(&memory_space->memory_mutex);
+    memcpy(buffer, (uint8_t*)memory_space->memory_space + frame_index * memory_space->page_size + offset, length);
+    pthread_mutex_unlock(&memory_space->memory_mutex);
+    return EXIT_SUCCESS;
+}
+
+int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32_t length) {
+    if (memory_space == NULL || data == NULL || validate_access(frame_index, offset, length) != 0) {
+        return EXIT_FAILURE;
+    }
+
+    wait_memory_delay();
+    pthread_mutex_lock(&memory_space->memory_mutex);
+    memcpy((uint8_t*)memory_space->memory_space + frame_index * memory_space->page_size + offset, data, length);
+    pthread_mutex_unlock(&memory_space->memory_mutex);
+    return EXIT_SUCCESS;
+}
+
+static int validate_access(uint32_t frame_index, uint32_t offset, uint32_t length) {
+    if (frame_index >= memory_space->frame_count) {
+        return -1;
+    }
+
+    uint64_t end = (uint64_t)offset + (uint64_t)length;
+    if (end > memory_space->page_size) {
+        return -1;
+    }
+
+    return 0;
+}
+
+static void wait_memory_delay(void) {
+    uint32_t delay_ms = config_retardo_memoria();
+    if (delay_ms > 0) {
+        usleep((useconds_t)delay_ms * 1000);
+    }
+}
+// ================= Página =================
+
+// --- búsqueda en tabla global ---
+static page_entry_t* find_entry(const char* file, const char* tag, uint32_t page) {
+    for (int i = 0; i < list_size(page_table); ++i) {
+        page_entry_t* e = list_get(page_table, i);
+        if (!strcmp(e->id.file, file) && !strcmp(e->id.tag, tag) && e->id.page == page)
+            return e;
+    }
+    return NULL;
+}
+
+// --- crear (si no existe) entrada no presente ---
+static page_entry_t* ensure_entry(const char* file, const char* tag, uint32_t page) {
+    page_entry_t* e = find_entry(file, tag, page);
+    if (e) return e;
+    e = calloc(1, sizeof(page_entry_t));
+    e->id.file  = strdup(file);
+    e->id.tag   = strdup(tag);
+    e->id.page  = page;
+    e->frame    = -1;
+    e->present  = false;
+    e->modified = false;
+    e->use      = false;
+    e->last_use_ts = 0;
+    list_add(page_table, e);
+    return e;
+}
+
+// --- víctima por LRU ---
+static int victim_lru_index(void) {
+    int victim_idx = -1; uint64_t best = UINT64_MAX;
+    for (int i = 0; i < list_size(page_table); ++i) {
+        page_entry_t* e = list_get(page_table, i);
+        if (e->present && (e->last_use_ts < best)) {
+            best = e->last_use_ts; victim_idx = i;
+        }
+    }
+    return victim_idx;
+}
+
+// --- víctima por CLOCK-M (segunda oportunidad, sucio=evita solo si hay limpia) ---
+static int victim_clockm_index(void) {
+    int n = list_size(page_table);
+    if (n == 0) return -1;
+    // 1ra vuelta: buscar use=0 y modified=0
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int scanned = 0; scanned < n; ++scanned) {
+            page_entry_t* e = list_get(page_table, (clock_hand + scanned) % n);
+            if (!e->present) continue;
+            if (e->use) { e->use = false; continue; }
+            if (pass == 0 && !e->modified) {
+                clock_hand = (clock_hand + scanned + 1) % n;
+                return (clock_hand + n - 1) % n;
+            }
+        }
+        // 2da vuelta: cualquier use=0 aunque modified=1
+        for (int scanned = 0; scanned < n; ++scanned) {
+            page_entry_t* e = list_get(page_table, (clock_hand + scanned) % n);
+            if (!e->present) continue;
+            if (e->use) { e->use = false; continue; }
+            if (pass == 1) {
+                clock_hand = (clock_hand + scanned + 1) % n;
+                return (clock_hand + n - 1) % n;
+            }
+        }
+    }
+    return -1;
+}
+
+// --- escribir víctima sucia a Storage (bloque lógico -> físico en Storage) ---
+static int writeback(page_entry_t* e, int socket_storage, t_log* logger) {
+    void* src = memory_frame_ptr((uint32_t)e->frame);
+    if (!src) return EXIT_FAILURE;
+
+    if (serialize_write_block(socket_storage, e->id.file, e->id.tag, e->id.page,
+                              src, memory_space->page_size) != EXIT_SUCCESS) {
+        log_error(logger, "Writeback falló %s:%s page=%u", e->id.file, e->id.tag, e->id.page);
+        return EXIT_FAILURE;
+    }
+    e->modified = false;
+    return EXIT_SUCCESS;
+}
+
+// --- cargar página desde Storage a un marco ---
+static int load_from_storage(page_entry_t* e, int socket_storage, t_log* logger) {
+    int frame = reserve_frame();
+    if (frame < 0) {
+        // seleccionar víctima global
+        int victim_idx = use_clockm ? victim_clockm_index() : victim_lru_index();
+        if (victim_idx < 0) return EXIT_FAILURE;
+        page_entry_t* v = list_get(page_table, victim_idx);
+
+
+        if (v->modified && writeback(v, socket_storage, logger) != EXIT_SUCCESS) {
+            return EXIT_FAILURE;
+        }
+
+        frame = v->frame;
+        v->frame = -1;
+        v->present = false;
+        v->use = false;
+        v->last_use_ts = 0;
+        // (opcional) next_tick(); // si querés “marcar” el evento de reemplazo
+    }
+
+    // pedir bloque lógico al Storage
+    void* dest = memory_frame_ptr((uint32_t)frame);
+    if (!dest) return EXIT_FAILURE;
+
+    if (serialize_read_block(socket_storage, e->id.file, e->id.tag, e->id.page) != EXIT_SUCCESS) {
+        return EXIT_FAILURE;
+    }
+    // Recibir el bloque (page_size bytes)
+    if (recv_block_exact(socket_storage, dest, memory_space->page_size) != EXIT_SUCCESS) {
+        return EXIT_FAILURE;
+    }
+
+    e->frame = frame;
+    e->present = true;
+    e->use = true;
+    e->modified = false;
+    e->last_use_ts = next_tick();
+
+    return EXIT_SUCCESS;
+}
+
+void mm_set_algorithm_clockm(bool enabled) { use_clockm = enabled; }
+
+page_entry_t* mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page,
+                                  int socket_storage, t_log* logger)
+{
+    if (!page_table) page_table = list_create();
+    page_entry_t* e = ensure_entry(file, tag, logical_page);
+    if (!e->present) {
+        if (load_from_storage(e, socket_storage, logger) != EXIT_SUCCESS) return NULL;
+    }
+    e->use = true;
+    e->last_use_ts = next_tick(); //
+    return e;
+}
+
+int mm_flush_file_tag(const char* file, const char* tag, int socket_storage, t_log* logger) {
+    if (!page_table) return EXIT_SUCCESS;
+    for (int i = 0; i < list_size(page_table); ++i) {
+        page_entry_t* e = list_get(page_table, i);
+        if (!strcmp(e->id.file, file) && !strcmp(e->id.tag, tag) && e->present && e->modified) {
+            if (writeback(e, socket_storage, logger) != EXIT_SUCCESS) return EXIT_FAILURE;
+        }
+    }
+    return EXIT_SUCCESS;
+}
+
+void mm_remove_all(void) {
+    if (!page_table) return;
+    for (int i = 0; i < list_size(page_table); ++i) {
+        page_entry_t* e = list_get(page_table, i);
+        free(e->id.file); free(e->id.tag);
+        free(e);
+    }
+    list_destroy(page_table);
+    page_table = NULL;
+}
+
+// --- slicing por páginas ---
+t_list* split_in_pages(uint32_t base, uint32_t size) {
+    t_list* parts = list_create();
+    uint32_t page_size = config_tam_bloque();
+    uint32_t remaining = size, pos = base;
+    while (remaining > 0) {
+        uint32_t lp = pos / page_size;
+        uint32_t off = pos % page_size;
+        uint32_t take = (remaining < (page_size - off)) ? remaining : (page_size - off);
+        page_slice_t* s = malloc(sizeof(page_slice_t));
+        s->logical_page = lp; s->in_page_offset = off; s->length_in_this_page = take;
+        list_add(parts, s);
+        pos += take; remaining -= take;
+    }
+    return parts;
+}
