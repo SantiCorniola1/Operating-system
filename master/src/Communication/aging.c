@@ -21,6 +21,8 @@ void* aging_loop(void* arg) {
 
     log_info(logger, "Aging thread iniciado con intervalo %d ms", aging_ms);
 
+    //esperar a que entre un proceso a ready
+
     while (*running) {
         // Dormir por el intervalo de aging (ms)
         log_debug(logger, "Aging thread: durmiendo por %d ms", aging_ms);
@@ -30,10 +32,10 @@ void* aging_loop(void* arg) {
         if (!*running) break;
 
         // Recalcular prioridades en READY
-        //recalculate_priorities_in_ready(aging_ms, logger);
+        recalculate_priorities_in_ready(aging_ms, logger);
 
         // Despertar al planificador para que procese cambios de prioridad
-        //sem_post(&planificador_sem);
+        sem_post(&planificador_sem);
     }
 
     log_info(logger, "Aging thread finalizado");

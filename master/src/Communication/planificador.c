@@ -192,6 +192,7 @@ querys_conectadas_t* find_query_in_exec_list(int pid, t_log* logger) {
 }
 
 void recalculate_priorities_in_ready(int aging_time, t_log* logger) {
+    pthread_mutex_lock(&mutex_ready);
     log_debug(logger, "ARRANCO Recalculando prioridades en READY con aging_time %d ms", aging_time);
     struct timespec current_time;
     clock_gettime(CLOCK_MONOTONIC, &current_time);
@@ -201,6 +202,7 @@ void recalculate_priorities_in_ready(int aging_time, t_log* logger) {
             calculate_new_priority(pcb, current_time, aging_time, logger);
         }
     }
+     pthread_mutex_unlock(&mutex_ready);
 }
 
 
@@ -338,16 +340,22 @@ static bool can_execute_query(querys_conectadas_t* query, char* algoritmo, t_log
 
             if (worker_to_preempt) {
                 log_info(logger, "Iniciando desalojo en worker %d para ejecutar PID %d con mayor prioridad",
-                         worker_to_preempt->socket, query->pid);
+                         worker_to_preempt->id, query->pid);
 
-                // Enviar mensaje de desalojo al worker (descomentar cuando exista la función)
-                // send_preemption_message(worker_to_preempt->socket);
+               
+            op_code_t op_code = DESALOJO;
+            if (send(worker_to_preempt->socket, &op_code, sizeof(op_code_t), 0) == -1) {
+                log_error(logger, "PID %d: error al enviar op_code", query->pid);
+                return;
+            }
+                
 
                 // Esperar confirmación de desalojo
                 log_debug(logger, "Esperando confirmación de desalojo del worker %d que tiene query PID %d",
-                          worker_to_preempt->socket,
+                          worker_to_preempt->id,
                           find_query_assigned_to_worker(worker_to_preempt->socket));
                 sem_wait(&sem_desalojo);
+                log_debug(logger, "Desalojo confirmado para worker %d", worker_to_preempt->id);
                 return true;
             } else {
                 log_debug(logger, "No hay workers para ejecutar PID %d y no se encontró candidato para desalojo", query->pid);
@@ -371,7 +379,7 @@ static void execute_query(querys_conectadas_t* query, t_log* logger) {
         add_to_EXEC_list(query, logger);
         print_exec_list(logger);
         send_query_to_worker(worker->socket, query, logger);
-        log_info(logger, "Query PID %d asignada al worker %d", query->pid, worker->id);
+        log_info(logger, "Envío de Query a Worker: “## Se envía la Query <%d> (<%d>) al Worker <%d>”", query->pid, query->prioridad, worker->id);
         
     
         
@@ -431,6 +439,7 @@ static int serialize_and_send_query(int socket_worker, querys_conectadas_t* quer
 
     return EXIT_SUCCESS;
 }
+
 
 void send_query_to_worker(int socket_worker, querys_conectadas_t* query, t_log* logger) {
     log_debug(logger, "Serializando y enviando query PID %d al worker %d", query->pid, socket_worker);
@@ -564,6 +573,8 @@ void sem_post_planificador() {
 }
 
 
-
+void sem_post_desalojo() {
+    sem_post(&sem_desalojo);
+}
 
 

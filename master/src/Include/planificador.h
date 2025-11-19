@@ -39,6 +39,7 @@ bool is_query_in_exec_list(int pid);
 // Función principal del planificador
 void* short_term_scheduler_loop(void* void_args);
 void sem_post_planificador();
+void sem_post_desalojo();
 
 void print_exec_list(t_log *logger);
 querys_conectadas_t* remove_from_READY_list_by_pid(int pid, t_log* logger);
@@ -47,7 +48,7 @@ void add_to_READY_list_without_post(querys_conectadas_t *pcb,t_log *logger);
 bool is_READY_list_empty();
 bool is_EXEC_list_empty();
 querys_conectadas_t* find_query_in_exec_list(int pid, t_log* logger);
-void sem_post_planificador();
+
 
 
 // Variables externas

@@ -115,6 +115,7 @@ void master_process_connections(void *args)
             int socket = find_query_assigned_to_worker(socket_conexion);
             send_exit_notifications("END COMAND", socket, logger);
             disconect_query_control(socket, logger);
+            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <####> en el Worker <####>");//TODO checkear si esto anda bien
             break;
         case TAG_INEXISTENTE:
             log_debug(logger, "## Mensaje de TAG INEXISTENTE recibido");
@@ -149,8 +150,26 @@ void master_process_connections(void *args)
         case DESALOJO:
             log_debug(logger, "## Mensaje de DESALOJO recibido");
             //hacer recv del pid y pc y mover el proceso a ready cambiando su pc
-            //asignarle nulo al worker en su estructura
-            sem_post_planificador();
+            uint32_t pid_desalojo;
+            uint32_t pc_desalojo;
+            if (deserialize_desalojo(socket_conexion, &pid_desalojo, &pc_desalojo) == -1) {
+                log_error(logger, "Error al deserializar el mensaje de DESALOJO");
+                break;
+            }
+            log_debug(logger, "DESALOJO recibido para PID %d con PC %d", pid_desalojo, pc_desalojo);
+            querys_conectadas_t* query_desalojo = find_query_by_pid(pid_desalojo);
+            remove_from_EXEC_list_by_pid(pid_desalojo, logger);
+            if (query_desalojo != NULL) {
+                query_desalojo->pc = pc_desalojo;
+                add_to_READY_list_without_post(query_desalojo, logger);
+                log_info(logger, "## Se desaloja la Query <%i> (%i) del Worker <socket %i> - Motivo: <DESALOJO>", query_desalojo->pid,query_desalojo->prioridad,query_desalojo->socket_worker_asociado);
+            } else {
+                log_warning(logger, "No se encontró la Query asociada al PID %d para desalojo", pid_desalojo);
+            }
+            
+            unassign_query_from_worker(socket_conexion);
+            sem_post_desalojo();
+            log_debug(logger, "sem post enviadooooo");
             break;
 
         default:
@@ -258,7 +277,7 @@ void handle_disconnection(int socket_conexion, t_log* logger) {
             remove_from_EXEC_list_by_pid(query->pid, logger);
             add_to_exit_queue(query, logger);
             //TODO: se notificará al Query Control correspondiente.
-            log_debug(logger, "Query PID %d removida de EXEC y agregada a EXIT", query->pid);
+            log_info(logger, "Desalojo de Query en Worker: “## Se desaloja la Query <%i> (%i) del Worker <%i> - Motivo: <DESCONEXION >", query->pid,query->prioridad,worker->id);
         }
         
         
@@ -316,4 +335,37 @@ void disconect_query_control(int socket_conexion, t_log* logger) {
         print_query_control_connected_list(logger);
         return;
     }
+}
+
+int deserialize_desalojo(int socket_master, uint32_t *out_pid, uint32_t *out_pc)
+{
+    if (out_pid == NULL || out_pc == NULL) return -1;
+
+    uint32_t stream_size = 0;
+    ssize_t bytes = recv(socket_master, &stream_size, sizeof(uint32_t), MSG_WAITALL);
+    if (bytes != sizeof(uint32_t)) {
+        return -1;
+    }
+
+    if (stream_size < sizeof(uint32_t) * 2) {
+        // paquete inválido
+        return -1;
+    }
+
+    void *stream = malloc(stream_size);
+    if (!stream) return -1;
+
+    bytes = recv(socket_master, stream, stream_size, MSG_WAITALL);
+    if (bytes != (ssize_t)stream_size) {
+        free(stream);
+        return -1;
+    }
+
+    uint32_t offset = 0;
+    memcpy(out_pid, (uint8_t*)stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(out_pc, (uint8_t*)stream + offset, sizeof(uint32_t));
+
+    free(stream);
+    return 0;
 }

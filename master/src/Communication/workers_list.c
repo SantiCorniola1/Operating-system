@@ -271,7 +271,7 @@ void assign_query_to_worker(workers_conectados_t* worker, int query_pid) {
 }
 
 void unassign_query_from_worker(int worker_socket) {
-    pthread_mutex_lock(&workers_mutex);
+    
     
     workers_conectados_t* worker = find_worker_by_socket(worker_socket);
     if (worker != NULL) {
@@ -279,7 +279,7 @@ void unassign_query_from_worker(int worker_socket) {
         worker->is_available = true;
     }
     
-    pthread_mutex_unlock(&workers_mutex);
+    
 }
 
 void destroy_workers_list() {

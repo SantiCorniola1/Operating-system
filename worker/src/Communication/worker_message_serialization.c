@@ -174,6 +174,65 @@ int serialize_create_instruction(int storage_socket, char *file_name, char *file
     return EXIT_SUCCESS;
 }
 
+int serialize_desalojo(int master_socket, uint32_t pid, uint32_t pc)
+{
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete) return EXIT_FAILURE;
+
+    paquete->op_code = DESALOJO; // definir OP_UPDATE_PC en los op_code si no existe
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer) {
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Stream: pid (uint32_t) + pc (uint32_t)
+    paquete->buffer->stream_size = sizeof(uint32_t) + sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream) {
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Serializar pid y pc
+    uint32_t offset = 0;
+    memcpy(paquete->buffer->stream + offset, &pid, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, &pc, sizeof(uint32_t));
+
+    // Enviar op_code
+    if (send(master_socket, &(paquete->op_code), sizeof(op_code_t), 0) == -1) {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar tamaño del stream
+    if (send(master_socket, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1) {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar stream
+    if (send(master_socket, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1) {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Liberar memoria
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return EXIT_SUCCESS;
+}
+
 int serialize_commit_instruction(int storage_socket, char *file_name, char *file_tag)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));

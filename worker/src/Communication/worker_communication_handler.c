@@ -34,7 +34,12 @@ int worker_wait_for_master_requests(t_worker_request* worker_request)
                          worker_request->query_request->query_name);        
                 break;
             case DESALOJO:
-                log_warning(logger, "Worker: Solicitud de desalojo recibida del Master");
+                log_warning(logger, "Worker: Solicitud de desalojo recibida del Master, PID: %d, PC: %d", worker_request->query_request->query_id, worker_request->query_request->pc);
+                if (serialize_desalojo(socket_master, worker_request->query_request->query_id, worker_request->query_request->pc) == EXIT_FAILURE) {
+                    log_error(logger, "Worker: Error al serializar la solicitud de desalojo para el Master");
+                    set_connections_status(0);
+                    break;
+                }
                 set_query_exit_status(0); // Indicar que la query debe finalizar
                 break;
             default:
