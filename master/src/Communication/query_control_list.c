@@ -142,3 +142,18 @@ void calculate_new_priority(querys_conectadas_t* pcb, struct timespec actual_tim
 }
 
 
+int find_socket_worker_by_query_socket(int socket_query) {
+    pthread_mutex_lock(&m_query_control);
+
+    for (int i = 0; i < list_size(query_control_connected_list); i++) {
+        querys_conectadas_t* query = list_get(query_control_connected_list, i);
+        if (query->query_socket == socket_query) {
+            int socket_worker = query->socket_worker_asociado;
+            pthread_mutex_unlock(&m_query_control);
+            return socket_worker;
+        }
+    }
+    
+    pthread_mutex_unlock(&m_query_control);
+    return -1; // No encontrado
+}

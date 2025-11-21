@@ -17,6 +17,9 @@ void master_process_connections(void *args)
         // Log para diagnosticar qué datos se están recibiendo
         log_debug(logger, "[DEBUG] Master esperando op_code en socket %d", socket_conexion);
 
+        int socket;
+        uint32_t pid;
+        uint32_t pc;
         
         if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0)
         {
@@ -55,97 +58,85 @@ void master_process_connections(void *args)
             break;
 
         case ENVIO_READ:
-            log_debug(logger, "## Mensaje de lectura recibido");
-            int msg_size;
-            if (recv(socket_conexion, &msg_size, sizeof(int), MSG_WAITALL) <= 0) 
-            {
-                log_error(logger, "Error al recibir tamaño de query_name");
-                return -1;
-            }
-
-
-            char* msg = malloc(msg_size);
-            if (!msg) {
-                log_error(logger, "Error al reservar memoria para query_name");
-                return -1;
-            }
-
-
-            if (recv(socket_conexion, msg, msg_size, MSG_WAITALL) <= 0) {
-                log_error(logger, "Error al recibir msg");
-                free(msg);
-                return -1;
-            }
-
-            int query_id = find_query_assigned_to_worker(socket_conexion);
-
-            log_debug(logger, "Mensaje de lectura recibido para Query ID %d: %s", query_id, msg);
-
-            querys_conectadas_t *query = find_query_by_pid(query_id);
-
-            if (query != NULL) {
-                
-                op_code_t handshake = ENVIO_READ;
-
-                if (send(query->query_socket, &handshake, sizeof(op_code_t), 0) == -1) {
-                    log_error(logger, "Error al enviar handshake al Master");
-                    return -1;
-                }
-
-                
-                if (send(query->query_socket, &msg_size, sizeof(int), 0) == -1) {
-                    log_error(logger, "Error al enviar tamaño del path de query");
-                    return -1;
-                }
-
-  
-                if (send(query->query_socket, msg, msg_size, 0) == -1) {
-                    log_error(logger, "Error al enviar path de query");
-                    return -1;
-                }
-                free(msg);
-                log_debug(logger, "Procesando mensaje de lectura para Query PID %d", query->pid);
+            log_debug(logger, "## Mensaje de ENVIO READ recibido");
+            char *file_tag = NULL;
+            void *data = NULL;
+            uint32_t data_size = 0;
+            if (deserialize_read_to_master(socket_conexion, &file_tag, &data, &data_size) == -1) {
+                log_error(logger, "Error al deserializar el mensaje de ENVIO READ");
             } else {
-                log_warning(logger, "No se encontró la Query asociada al ID %d", query_id);
+                log_debug(logger, "ENVIO READ deserializado: tag=%s, data=%s", file_tag, (char*)data);
+                
+                //send to query control associated
             }
+            log_info(logger,"Envío de lectura de Query a Query Control: “## Se envía un mensaje de lectura de la Query <%i> en el Worker <%i> al Query Control",find_query_assigned_to_worker(socket_conexion),find_worker_by_socket(socket_conexion)->id);
+            //buscar el query id y worker id
+
+            if (file_tag) free(file_tag);
+            if (data) free(data);
+            
         break;
 
         case END_COMAND:
             log_debug(logger, "## Mensaje de finalización de comando recibido");
-            int socket = find_query_assigned_to_worker(socket_conexion);
+            if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {
+                log_error(logger, "Error al deserializar el mensaje de DESALOJO");
+                break;
+            }
+            socket = find_query_by_pid(pid)->query_socket;
             send_exit_notifications("END COMAND", socket, logger);
-            disconect_query_control(socket, logger);
+            disconect_query_control(socket,socket_conexion, logger);
             log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <####> en el Worker <####>");//TODO checkear si esto anda bien
             break;
         case TAG_INEXISTENTE:
             log_debug(logger, "## Mensaje de TAG INEXISTENTE recibido");
-            int socket_tag_inexistente = find_query_assigned_to_worker(socket_conexion);
-            send_exit_notifications("TAG INEXISTENTE", socket_tag_inexistente, logger);
-            disconect_query_control(socket_tag_inexistente, logger);    
+            if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {
+                log_error(logger, "Error al deserializar el mensaje de DESALOJO");
+                break;
+            }
+            socket = find_query_by_pid(pid)->query_socket;
+            send_exit_notifications("TAG INEXISTENTE", socket, logger);
+            disconect_query_control(socket,socket_conexion, logger);  
             break;
         case TAG_PREEXISTENTE:
             log_debug(logger, "## Mensaje de TAG PREEXISTENTE recibido");
-            int socket_tag_preexistente = find_query_assigned_to_worker(socket_conexion);
-            send_exit_notifications("TAG PREEXISTENTE", socket_tag_preexistente, logger);
-            disconect_query_control(socket_tag_preexistente, logger);    
+            if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {
+                log_error(logger, "Error al deserializar el mensaje de DESALOJO");
+                break;
+            }
+            socket = find_query_by_pid(pid)->query_socket;
+            send_exit_notifications("TAG PREEXISTENTE", socket, logger);
+            disconect_query_control(socket,socket_conexion, logger);  
             break;
         case ESPACIO_INSUFICIENTE:
             log_debug(logger, "## Mensaje de ESPACIO INSUFICIENTE recibido");
-            int socket_espacio_insuficiente = find_query_assigned_to_worker(socket_conexion);
-            send_exit_notifications("ESPACIO INSUFICIENTE", socket_espacio_insuficiente, logger);
-            disconect_query_control(socket_espacio_insuficiente, logger);    
+            if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {
+                log_error(logger, "Error al deserializar el mensaje de DESALOJO");
+                break;
+            }
+            socket = find_query_by_pid(pid)->query_socket;
+            send_exit_notifications("ESPACIO INSUFICIENTE", socket, logger);
+            disconect_query_control(socket,socket_conexion, logger);  
             break;
         case ESCRITURA_NO_PERMITIDA:
             log_debug(logger, "## Mensaje de ESCRITURA NO PERMITIDA recibido");
-            int socket_escritura_no_permitida = find_query_assigned_to_worker(socket_conexion);
-            send_exit_notifications("ESCRITURA NO PERMITIDA", socket_escritura_no_permitida, logger);
-            disconect_query_control(socket_escritura_no_permitida, logger);    
+            if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {
+                log_error(logger, "Error al deserializar el mensaje de DESALOJO");
+                break;
+            }
+            socket = find_query_by_pid(pid)->query_socket;
+            send_exit_notifications("ESCRITURA NO PERMITIDA", socket, logger);
+            disconect_query_control(socket,socket_conexion, logger);  
             break;
         case LECTURA_O_ESCRITURA_FUERA_DE_LIMITE:
             log_debug(logger, "## Mensaje de LECTURA O ESCRITURA FUERA DE LIMITE recibido");
-            int socket_lectura_fuera_de_limite = find_query_assigned_to_worker(socket_conexion);
-            send_exit_notifications("LECTURA O ESCRITURA FUERA DE LIMITE", socket_lectura_fuera_de_limite, logger);
-            disconect_query_control(socket_lectura_fuera_de_limite, logger);    
+            if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {
+                log_error(logger, "Error al deserializar el mensaje de DESALOJO");
+                break;
+            }
+            socket = find_query_by_pid(pid)->query_socket;
+            send_exit_notifications("LECTURA O ESCRITURA FUERA DE LIMITE", socket, logger);
+            disconect_query_control(socket,socket_conexion, logger);   
             break;
         case DESALOJO:
             log_debug(logger, "## Mensaje de DESALOJO recibido");
@@ -170,6 +161,11 @@ void master_process_connections(void *args)
             unassign_query_from_worker(socket_conexion);
             sem_post_desalojo();
             log_debug(logger, "sem post enviadooooo");
+            break;
+
+        case CLOSE_CONNECTION:
+            log_debug(logger, "## Mensaje de CIERRE DE CONEXIÓN recibido");
+            socket_conexion = -1; // Salir del bucle
             break;
 
         default:
@@ -287,7 +283,8 @@ void handle_disconnection(int socket_conexion, t_log* logger) {
     }
 
     // Si no es un Worker, verificar si es un Query Control
-    disconect_query_control(socket_conexion, logger);
+    
+    disconect_query_control(socket_conexion,find_socket_worker_by_query_socket(socket_conexion) ,logger);
 
     log_warning(logger, "Desconexión en socket %d que no corresponde a Worker ni Query Control conocidos", socket_conexion);
 }
@@ -315,10 +312,10 @@ void send_exit_notifications(char* mensaje,int socket ,t_log* logger) {
 }
 
 
-void disconect_query_control(int socket_conexion, t_log* logger) {
-    querys_conectadas_t* query = find_query_by_socket(socket_conexion);
+void disconect_query_control(int socket_query,int socket_worker, t_log* logger) {
+    querys_conectadas_t* query = find_query_by_socket(socket_query);
     if (query != NULL) {
-        log_info(logger, "Desconexión de Query Control PID %d en socket %d", query->pid, socket_conexion);
+        log_info(logger, "Desconexión de Query Control PID %d en socket %d", query->pid, socket_query);
         if(is_query_in_ready_list(query->pid)){
             remove_from_READY_list_by_pid(query->pid, logger);
             add_to_exit_queue(query, logger);
@@ -328,14 +325,19 @@ void disconect_query_control(int socket_conexion, t_log* logger) {
             remove_from_EXEC_list_by_pid(query->pid, logger);
             //notificar al worker que ejecute la query que hubo un error y libere el worker y despues activar el sts
             add_to_exit_queue(query, logger);
+            unassign_query_from_worker(socket_worker);
+            sem_post_planificador();
             log_debug(logger, "Query PID %d removida de EXEC y agregada a EXIT", query->pid);
         }
 
 
         print_query_control_connected_list(logger);
+        
         return;
     }
 }
+
+
 
 int deserialize_desalojo(int socket_master, uint32_t *out_pid, uint32_t *out_pc)
 {
@@ -365,6 +367,60 @@ int deserialize_desalojo(int socket_master, uint32_t *out_pid, uint32_t *out_pc)
     memcpy(out_pid, (uint8_t*)stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
     memcpy(out_pc, (uint8_t*)stream + offset, sizeof(uint32_t));
+
+    free(stream);
+    return 0;
+}
+
+int deserialize_read_to_master(int socket_master, char **out_file_tag, void **out_data, uint32_t *out_data_size)
+{
+    if (!out_file_tag || !out_data || !out_data_size) return -1;
+
+    uint32_t stream_size = 0;
+    ssize_t bytes = recv(socket_master, &stream_size, sizeof(uint32_t), MSG_WAITALL);
+    if (bytes != (ssize_t)sizeof(uint32_t)) return -1;
+
+    if (stream_size < (uint32_t)(sizeof(uint32_t) + sizeof(uint32_t))) {
+        // mínimo: tag_length(uint32_t) + data_length(uint32_t)
+        return -1;
+    }
+
+    void *stream = malloc(stream_size);
+    if (!stream) return -1;
+
+    bytes = recv(socket_master, stream, stream_size, MSG_WAITALL);
+    if (bytes != (ssize_t)stream_size) {
+        free(stream);
+        return -1;
+    }
+
+    uint32_t offset = 0;
+    uint32_t tag_len = 0;
+    memcpy(&tag_len, (uint8_t*)stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    if (offset + tag_len + sizeof(uint32_t) > stream_size) { free(stream); return -1; }
+
+    *out_file_tag = malloc(tag_len + 1);
+    if (!*out_file_tag) { free(stream); return -1; }
+    if (tag_len > 0) memcpy(*out_file_tag, (uint8_t*)stream + offset, tag_len);
+    (*out_file_tag)[tag_len] = '\0';
+    offset += tag_len;
+
+    uint32_t data_len = 0;
+    memcpy(&data_len, (uint8_t*)stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    if (offset + data_len > stream_size) { free(*out_file_tag); free(stream); return -1; }
+
+    *out_data_size = data_len;
+    if (data_len > 0) {
+        *out_data = malloc(data_len);
+        if (!*out_data) { free(*out_file_tag); free(stream); return -1; }
+        memcpy(*out_data, (uint8_t*)stream + offset, data_len);
+    } else {
+        *out_data = NULL;
+    }
 
     free(stream);
     return 0;

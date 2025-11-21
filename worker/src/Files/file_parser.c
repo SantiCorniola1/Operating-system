@@ -2,7 +2,7 @@
 
 int map_instruction_code(const char* code_str);
 
-int parse_file(t_query_request* query_request, t_dictionary* query_instructions) {
+int parse_file(t_query_request* query_request, t_list* query_instructions) {
 
     // Armo el path
     size_t len = strlen(config_path_queries()) + strlen(query_request->query_name) + 2;
@@ -21,7 +21,6 @@ int parse_file(t_query_request* query_request, t_dictionary* query_instructions)
     int line_number = 0;
 
     while (fgets(line, sizeof(line), file)) {
-        
 
         // Saco el \n final si está
         line[strcspn(line, "\n")] = '\0';
@@ -29,13 +28,19 @@ int parse_file(t_query_request* query_request, t_dictionary* query_instructions)
         // Tokenizo
         char* token = strtok(line, " ");
         if (token == NULL) {
+            line_number++;
             continue;
         }
 
         // Reservo e inicializo en cero por si faltan params
         t_instruction* instruction = calloc(1, sizeof(t_instruction));
+        if (!instruction) {
+            perror("calloc");
+            fclose(file);
+            return EXIT_FAILURE;
+        }
 
-        instruction->instruction = map_instruction_code(token);  
+        instruction->instruction = map_instruction_code(token);
 
         // IMPORTANTE: duplicar cada token (strdup) para que no apunte a 'line'
         char* p1 = strtok(NULL, " :");
@@ -48,15 +53,7 @@ int parse_file(t_query_request* query_request, t_dictionary* query_instructions)
         instruction->param3 = p3 ? strdup(p3) : NULL;
         instruction->param4 = p4 ? strdup(p4) : NULL;
 
-        // Clave del diccionario
-        char key[12];
-        snprintf(key, sizeof(key), "%d", line_number);
-        
-
-        // Según la lib de diccionario que uses:
-        // - Si NO copia la clave internamente, hacé strdup(key).
-        // - Si SÍ la copia, podés pasar key directamente.
-        dictionary_put(query_instructions, strdup(key), instruction);
+        list_add(query_instructions, instruction);
 
         line_number++;
     }

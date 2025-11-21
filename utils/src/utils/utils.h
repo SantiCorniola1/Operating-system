@@ -55,8 +55,9 @@ typedef enum
 
     // A definir
     OP_READ_BLOCK = 80,
-    OP_WRITE_BLOCK = 81
+    OP_WRITE_BLOCK = 81,
 
+    CLOSE_CONNECTION = 100
     
 
     

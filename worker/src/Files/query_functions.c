@@ -1,5 +1,8 @@
 #include "Include/Files/query_functions.h"
 
+
+
+
 int process_instruction(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
 
     switch (instruction->instruction) {
@@ -61,12 +64,6 @@ int process_instruction(t_instruction* instruction, t_worker_connections* connec
 
 int inst_read(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
 
-    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
-    return EXIT_SUCCESS;
     uint32_t base = (uint32_t)atoi(instruction->param3);
     uint32_t size = (uint32_t)atoi(instruction->param4);
 
@@ -74,6 +71,26 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
     void* out = malloc(size);
     uint32_t written = 0;
 
+    // -------------------------------------HARDCODE--------------------------------------------
+
+    // Concateno el file y tag para enviar al master 
+    char* contenido_prueba = malloc(strlen("Santi Puto") + 1);
+    strcpy(contenido_prueba, "Santi Puto");
+    char* tag_file2 = malloc(strlen(instruction->param1) + strlen(instruction->param2) + 2);
+    strcpy(tag_file2, instruction->param1);
+    strcat(tag_file2, ":");
+    strcat(tag_file2, instruction->param2);
+
+    // enviar al master
+    if (serialize_read_to_master(connections->socket_master, contenido_prueba, tag_file2) != EXIT_SUCCESS) {
+        log_error(logger, "Error al enviar datos leídos al Master");
+        for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
+        list_destroy(parts);
+        free(out);
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+    // --------------------------------------------------------------------------------------
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
         page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections->socket_storage, logger);
@@ -99,11 +116,18 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
         written += s->length_in_this_page;
     }
 
-    // enviar lectura al Master (ya tenés send del opcode; aquí solo ejemplo simple)
-    if (send(connections->socket_master, out, size, 0) <= 0) {
-        log_error(logger, "READ: error enviando datos al Master");
-        if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
-        if (out) free(out);
+    // Concateno el file y tag para enviar al master 
+    char* tag_file = malloc(strlen(instruction->param1) + strlen(instruction->param2) + 2);
+    strcpy(tag_file, instruction->param1);
+    strcat(tag_file, ":");
+    strcat(tag_file, instruction->param2);
+
+    // enviar al master
+    if (serialize_read_to_master(connections->socket_master, out, tag_file) != EXIT_SUCCESS) {
+        log_error(logger, "Error al enviar datos leídos al Master");
+        for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
+        list_destroy(parts);
+        free(out);
         return EXIT_FAILURE;
     }
 
@@ -118,15 +142,11 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
 }
 
 int inst_write(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
-    // WRITE <FILE:TAG> <BASE> <CONTENIDO>
-    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
+    // WRITE <FILE> <TAG> <BASE> <CONTENIDO>
     return EXIT_SUCCESS;
     uint32_t base = (uint32_t)atoi(instruction->param3);
-    const char* contenido = instruction->param4;
+    char* contenido = malloc(strlen(instruction->param4) + 1);
+    strcpy(contenido, instruction->param4);
     uint32_t size = (uint32_t)strlen(contenido);
 
     t_list* parts = split_in_pages(base, size);
@@ -164,7 +184,7 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, t_
 
 int inst_delete(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para DELETE
-    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+    log_debug(logger, "Ejecutando función inst_delete con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
@@ -187,7 +207,7 @@ int inst_delete(t_instruction* instruction, t_worker_connections* connections, t
 
 int inst_create(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para CREATE
-    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+    log_debug(logger, "Ejecutando función inst_create con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
@@ -209,7 +229,7 @@ int inst_create(t_instruction* instruction, t_worker_connections* connections, t
 }
 int inst_truncate(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para TRUNCATE
-    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+    log_debug(logger, "Ejecutando función inst_truncate con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
@@ -231,7 +251,7 @@ int inst_truncate(t_instruction* instruction, t_worker_connections* connections,
 }
 int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para TAG
-    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+    log_debug(logger, "Ejecutando función inst_tag con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
@@ -253,7 +273,7 @@ int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_lo
 
 int inst_commit(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para COMMIT
-    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+    log_debug(logger, "Ejecutando función inst_commit con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
@@ -280,7 +300,7 @@ int inst_commit(t_instruction* instruction, t_worker_connections* connections, t
 }
 int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // FLUSH <FILE:TAG>
-    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
+    log_debug(logger, "Ejecutando función inst_flush con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
@@ -297,20 +317,17 @@ int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_
 }
 int inst_end(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para END
-    log_debug(logger, "Ejecutando función inst_read con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
-    set_query_exit_status(0); // Indicar que la query debe finalizar
-    return EXIT_SUCCESS;
+    op_code_t end_code = END_COMAND;
     log_debug(logger, "Ejecutando función inst_end con parámetros: %s, %s, %s, %s",
            instruction->param1 ? instruction->param1 : "NULL",
            instruction->param2 ? instruction->param2 : "NULL",
            instruction->param3 ? instruction->param3 : "NULL",
            instruction->param4 ? instruction->param4 : "NULL");
-
-    set_query_exit_status(0); // Indicar que la query debe finalizar
+    set_query_exit_status(1); // Indicar que la query debe finalizar
+    if(send(connections->socket_master, &end_code, sizeof(op_code_t), 0) == -1) {
+        log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", connections->worker_id);
+        return EXIT_FAILURE;
+    }
     return EXIT_SUCCESS;
 }
 
@@ -367,3 +384,4 @@ int receive_response_from_storage(t_worker_connections* connections, t_log* logg
 //     *tag  = strdup(sep+1);
 //     free(p);
 // }
+

@@ -290,6 +290,7 @@ page_entry_t* mm_get_or_load_page(const char* file, const char* tag, uint32_t lo
     if (!page_table) page_table = list_create();
     page_entry_t* e = ensure_entry(file, tag, logical_page);
     if (!e->present) {
+        printf("Cargando página %s:%s page=%u\n", file, tag, logical_page);
         if (load_from_storage(e, socket_storage, logger) != EXIT_SUCCESS) return NULL;
     }
     e->use = true;
