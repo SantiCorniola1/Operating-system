@@ -37,6 +37,17 @@ int worker_wait_for_master_requests(t_worker_request* worker_request)
                 log_warning(logger, "Worker: Solicitud de desalojo recibida del Master, PID: %d, PC: %d", worker_request->query_request->query_id, worker_request->query_request->pc);
                 set_desalojo_status(1); // Indicar que la query debe finalizar
                 break;
+            case DISCONNECT:
+                log_warning(logger, "Worker: Solicitud de desconexión recibida del Master");
+                // Enviar ACK de desconexión al Master
+                op_code_t ack_code = DISCONNECT_ACK;
+                if (send(socket_master, &ack_code, sizeof(op_code_t), 0) == EXIT_FAILURE) {
+                    log_error(logger, "Worker: Error al enviar ACK de desconexión al Master");
+                } else {
+                    log_debug(logger, "Worker: ACK de desconexión enviado al Master");
+                }
+                //set_connections_status(0); // Indicar que se debe cerrar la conexión
+                break;
             default:
                 log_warning(logger, "Worker: Op_code desconocido recibido del Master: %d", op_code);
                 break;

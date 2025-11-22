@@ -57,7 +57,9 @@ typedef enum
     OP_READ_BLOCK = 80,
     OP_WRITE_BLOCK = 81,
 
-    CLOSE_CONNECTION = 100
+    CLOSE_CONNECTION = 100,
+    DISCONNECT = 101,
+    DISCONNECT_ACK = 102
     
 
     

@@ -1,5 +1,7 @@
 #include "../Include/Communication/master_connection_handler.h"
 
+static sem_t sem_ack;
+
 
 void master_process_connections(void *args)
 {
@@ -7,6 +9,11 @@ void master_process_connections(void *args)
     t_log *logger = conexion_args->logger;
     int socket_conexion = conexion_args->socket_conexion;
     free(conexion_args);
+
+     if (sem_init(&sem_ack, 0, 0) != 0) {
+        log_error(logger, "Error inicializando semáforo de desalojo");
+        exit(EXIT_FAILURE);
+    }
 
     log_debug(logger, "Nueva conexión establecida en socket %d", socket_conexion);
 
@@ -58,22 +65,8 @@ void master_process_connections(void *args)
             break;
 
         case ENVIO_READ:
-            log_debug(logger, "## Mensaje de ENVIO READ recibido");
-            char *file_tag = NULL;
-            void *data = NULL;
-            uint32_t data_size = 0;
-            if (deserialize_read_to_master(socket_conexion, &file_tag, &data, &data_size) == -1) {
-                log_error(logger, "Error al deserializar el mensaje de ENVIO READ");
-            } else {
-                log_debug(logger, "ENVIO READ deserializado: tag=%s, data=%s", file_tag, (char*)data);
-                
-                //send to query control associated
-            }
+            resend_package_to_query_control(find_query_by_pid(find_query_assigned_to_worker(socket_conexion))->query_socket, socket_conexion,logger);
             log_info(logger,"Envío de lectura de Query a Query Control: “## Se envía un mensaje de lectura de la Query <%i> en el Worker <%i> al Query Control",find_query_assigned_to_worker(socket_conexion),find_worker_by_socket(socket_conexion)->id);
-            //buscar el query id y worker id
-
-            if (file_tag) free(file_tag);
-            if (data) free(data);
             
         break;
 
@@ -162,19 +155,25 @@ void master_process_connections(void *args)
             sem_post_desalojo();
             log_debug(logger, "sem post enviadooooo");
             break;
+        case DISCONNECT_ACK:
+            log_debug(logger, "## Mensaje de DISCONNECT_ACK recibido");
+            sem_post(&sem_ack);
+            log_debug(logger, "sem post ack enviadooooo");
+            break;
 
         case CLOSE_CONNECTION:
             log_debug(logger, "## Mensaje de CIERRE DE CONEXIÓN recibido");
-            socket_conexion = -1; // Salir del bucle
-            break;
-
+            close(socket_conexion);
+            log_debug(logger, "Conexión cerrada para socket %d", socket_conexion);
+            return;
+            
         default:
             log_warning(logger, "Op_code desconocido recibido: %d", op_code);
             break;
         }
     }
 
-    if(socket_conexion != -1) {
+    if(socket_conexion == -1) {
         handle_disconnection(socket_conexion, logger);
     }
 
@@ -225,8 +224,7 @@ printf("New Query added with PID %d\n", new_query->pid);
 add_to_READY_list(new_query, logger);
 print_query_control_connected_list(logger);
 
-// Ahora podés trabajar con query_name y prioridad
-// ... asignar ID, encolar, etc.
+
 
 
 
@@ -272,7 +270,9 @@ void handle_disconnection(int socket_conexion, t_log* logger) {
             // La query estaba en ejecución, moverla a EXIT
             remove_from_EXEC_list_by_pid(query->pid, logger);
             add_to_exit_queue(query, logger);
-            //TODO: se notificará al Query Control correspondiente.
+            int socket_proceso = query->query_socket;
+            send_exit_notifications("DESCONEXION DE WORKER", socket_proceso, logger);
+            disconect_query_control(socket_proceso,socket_conexion, logger); 
             log_info(logger, "Desalojo de Query en Worker: “## Se desaloja la Query <%i> (%i) del Worker <%i> - Motivo: <DESCONEXION >", query->pid,query->prioridad,worker->id);
         }
         
@@ -323,7 +323,17 @@ void disconect_query_control(int socket_query,int socket_worker, t_log* logger) 
         }
         else if(is_query_in_exec_list(query->pid)) {
             remove_from_EXEC_list_by_pid(query->pid, logger);
-            //notificar al worker que ejecute la query que hubo un error y libere el worker y despues activar el sts
+            
+
+            op_code_t op_code = DISCONNECT;
+            if (send(socket_worker, &op_code, sizeof(op_code_t), 0) == -1) {
+                log_error(logger, "Error al notificar al Worker sobre la desconexión de Query Control");
+            } else {
+                log_debug(logger, "Notificación de desconexión enviada al Worker en socket %d", socket_worker);
+            }
+          
+            sem_wait(&sem_ack);
+
             add_to_exit_queue(query, logger);
             unassign_query_from_worker(socket_worker);
             sem_post_planificador();
@@ -336,6 +346,7 @@ void disconect_query_control(int socket_query,int socket_worker, t_log* logger) 
         return;
     }
 }
+
 
 
 
@@ -372,56 +383,63 @@ int deserialize_desalojo(int socket_master, uint32_t *out_pid, uint32_t *out_pc)
     return 0;
 }
 
-int deserialize_read_to_master(int socket_master, char **out_file_tag, void **out_data, uint32_t *out_data_size)
-{
-    if (!out_file_tag || !out_data || !out_data_size) return -1;
 
-    uint32_t stream_size = 0;
-    ssize_t bytes = recv(socket_master, &stream_size, sizeof(uint32_t), MSG_WAITALL);
-    if (bytes != (ssize_t)sizeof(uint32_t)) return -1;
 
-    if (stream_size < (uint32_t)(sizeof(uint32_t) + sizeof(uint32_t))) {
-        // mínimo: tag_length(uint32_t) + data_length(uint32_t)
-        return -1;
+int resend_package_to_query_control(int socket_query_control, int socket_worker, t_log* logger) {
+    
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    if (paquete == NULL) {
+        log_error(logger, "Error al asignar memoria para el paquete del Worker");
+        return EXIT_FAILURE;
     }
 
-    void *stream = malloc(stream_size);
-    if (!stream) return -1;
-
-    bytes = recv(socket_master, stream, stream_size, MSG_WAITALL);
-    if (bytes != (ssize_t)stream_size) {
-        free(stream);
-        return -1;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (paquete->buffer == NULL) {
+        log_error(logger, "Error al asignar memoria para el buffer del Worker");
+        free(paquete);
+        return EXIT_FAILURE;
     }
 
-    uint32_t offset = 0;
-    uint32_t tag_len = 0;
-    memcpy(&tag_len, (uint8_t*)stream + offset, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
+    paquete->op_code = ENVIO_READ;
 
-    if (offset + tag_len + sizeof(uint32_t) > stream_size) { free(stream); return -1; }
-
-    *out_file_tag = malloc(tag_len + 1);
-    if (!*out_file_tag) { free(stream); return -1; }
-    if (tag_len > 0) memcpy(*out_file_tag, (uint8_t*)stream + offset, tag_len);
-    (*out_file_tag)[tag_len] = '\0';
-    offset += tag_len;
-
-    uint32_t data_len = 0;
-    memcpy(&data_len, (uint8_t*)stream + offset, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-
-    if (offset + data_len > stream_size) { free(*out_file_tag); free(stream); return -1; }
-
-    *out_data_size = data_len;
-    if (data_len > 0) {
-        *out_data = malloc(data_len);
-        if (!*out_data) { free(*out_file_tag); free(stream); return -1; }
-        memcpy(*out_data, (uint8_t*)stream + offset, data_len);
-    } else {
-        *out_data = NULL;
+    // Recibir tamaño del stream
+    if(recv(socket_worker, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Error al recibir tamaño del stream del Worker");
+        return EXIT_FAILURE;
     }
 
-    free(stream);
-    return 0;
+    // Recibir stream
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (paquete->buffer->stream == NULL) {
+        log_error(logger, "Error al asignar memoria para el stream del Worker");
+        return EXIT_FAILURE;
+    }
+    
+    if(recv(socket_worker, paquete->buffer->stream, paquete->buffer->stream_size, 0) <= 0) {
+        log_error(logger, "Error al recibir stream del Worker");
+        free(paquete->buffer->stream);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar op_code
+    if (send(socket_query_control, &(paquete->op_code), sizeof(op_code_t), 0) == -1) {
+        log_error(logger, "Error al reenviar op_code al Query Control");
+        return EXIT_FAILURE;
+    }
+
+    // Enviar tamaño del stream
+    if (send(socket_query_control, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1) {
+        log_error(logger, "Error al reenviar tamaño del stream al Query Control");
+        return EXIT_FAILURE;
+    }
+
+    // Enviar stream
+    if (send(socket_query_control, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1) {
+        log_error(logger, "Error al reenviar stream al Query Control");
+        return EXIT_FAILURE;
+    }
+
+    log_debug(logger, "Paquete reenviado exitosamente al Query Control en socket %d", socket_query_control);
+    return EXIT_SUCCESS;
 }
