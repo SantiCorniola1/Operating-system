@@ -1,6 +1,8 @@
 #include "Include/storage_filesystem.h"
 #include "Include/storage_filesystem_utils.h"
 
+
+
 bool inicializar_filesystem(t_storage_config *config, t_log *logger)
 {
     log_info(logger, "Iniciando inicialización del filesystem");
@@ -27,13 +29,20 @@ bool inicializar_filesystem(t_storage_config *config, t_log *logger)
             return false;
         }
 
+         // Crear superblock con valores por defecto (o verifica que existe)
+        if (!crear_superblock(config->punto_montaje, logger))
+        {
+            log_error(logger, "Error al crear superblock");
+            return false;
+        }
+
         // Leer configuración del superblock
-        t_superblock *superblock = leer_superblock(config->punto_montaje, logger);
-        if (superblock == NULL)
+        if(!leer_superblock(config->punto_montaje, logger))
         {
             log_error(logger, "Error al leer configuración del superblock");
             return false;
         }
+    
 
         // Crear bitmap
         if (!crear_bitmap(config->punto_montaje, superblock->fs_size, superblock->block_size, logger))
@@ -75,8 +84,7 @@ bool inicializar_filesystem(t_storage_config *config, t_log *logger)
         log_info(logger, "FRESH_START=FALSE - Cargando filesystem existente");
 
         // Verificar que existan las estructuras necesarias
-        t_superblock *superblock = leer_superblock(config->punto_montaje, logger);
-        if (superblock == NULL)
+        if(!leer_superblock(config->punto_montaje, logger))
         {
             log_error(logger, "No se encontró filesystem existente válido");
             return false;

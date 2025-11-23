@@ -42,6 +42,7 @@ typedef struct
     int block_size;
 } t_superblock;
 
+
 // Estados del archivo
 typedef enum
 {
@@ -65,7 +66,8 @@ typedef struct
     char *tag; 
 } file_info;
 
-// Legacy functions - now in modular headers but keeping some for backward compatibility
+
+extern t_superblock *superblock;
 
 /**
  * @brief Verifica cuántas referencias tiene un bloque físico
@@ -131,7 +133,7 @@ char *generar_path_file_tag(char *punto_montaje, char *nombre_file, char *nombre
  * @param logger Logger para registrar eventos
  * @return true si se realizó deduplicación exitosamente, false en caso contrario
  */
-bool deduplicar_bloque(char *punto_montaje, char *nombre_file, char *nombre_tag, int bloque_logico, int block_size, int fs_size, t_log *logger);
+bool deduplicar_bloque(char *punto_montaje, char *nombre_file, char *nombre_tag, int bloque_logico, int block_size, int fs_size, t_log *logger, uint32_t query_id);
 
 /**
  * @brief Crea un hard link de un bloque lógico a un bloque físico
@@ -244,7 +246,7 @@ bool limpiar_filesystem(char *punto_montaje, t_log *logger);
  * @param logger Logger para registrar eventos
  * @return Estructura t_superblock con la configuración leída, NULL en caso de error
  */
-t_superblock *leer_superblock(char *punto_montaje, t_log *logger);
+bool leer_superblock(char *punto_montaje, t_log *logger);
 
 /**
  * @brief Libera la memoria de la estructura superblock
@@ -259,14 +261,60 @@ void destruir_superblock(t_superblock *superblock);
  * @param logger Logger para registrar eventos
  * @return true si la creación fue exitosa, false en caso contrario
  */
-
  bool crear_sub_file(char *punto_montaje, char *nombre_file, char *tag_file, t_log *logger);
 
-/**
- * @brief Separa un string en formato "nombreFile:tag" en su file y tag
- * @param string String a separar
- * @return file_info con file y tag separados 
+ /**
+ * @brief Retorna la cantidad de bloques asignados a un File:Tag leyendo su metadata.
+ * @param punto_montaje Directorio raíz del filesystem
+ * @param nombre_file Nombre del archivo
+ * @param nombre_tag Nombre del tag
+ * @param logger Logger para registrar eventos
+ * @return Cantidad de bloques asignados, -1 en caso de error
  */
-file_info separar_file_tag(char *string);
+int retornar_cant_bloques_file(char *punto_montaje, char *nombre_file, char *nombre_tag, t_log *logger);
+
+
+/**
+ * @brief Cuenta la cantidad de bloques asignados en el array de strings BLOCKS
+ * @param bloques_asignados_str Array de strings finalizado en NULL
+ * @return Cantidad de elementos del array
+ */
+int contar_bloques_asignados(char **bloques_asignados_str);
+
+/**
+ * @brief Agrega bloques lógicos apuntando al bloque físico 0
+ */
+bool agregar_bloques_file(char *nombre_file, char *nombre_tag, int bloques_actual, int cantidad_agregar, t_log *logger, uint32_t query_id);
+
+/**
+ * @brief Elimina bloques lógicos desde el final y actualiza TAMANIO en bytes
+ */
+bool eliminar_bloques_file(char *nombre_file, char *nombre_tag, int bloques_actual, int cantidad_quitar, t_log *logger, uint32_t query_id);
+
+
+/**
+ * @brief Genera el path completo al archivo metadata de un File:Tag
+ */
+char *generar_path_file_metadata(char *punto_montaje, char *nombre_file, char *nombre_tag);
+
+/**
+ * @brief Remueve el último bloque lógico de la lista BLOCKS en metadata
+ */
+bool remover_ultimo_bloque_de_metadata(char *punto_montaje, char *nombre_file, char *nombre_tag, t_log *logger);
+
+/**
+ * @brief Agrega un bloque físico al campo BLOCKS de la metadata
+ */
+void agregar_bloque_a_metadata(char *punto_montaje, char *nombre_file, char *nombre_tag, int bloque);
+
+/**
+ * @brief Construye un nuevo string BLOCKS agregando un bloque al final
+ */
+char* agregar_bloque_a_lista(const char* blocks_str, int nuevo_bloque);
+
+/**
+ * @brief Actualiza el campo TAMANIO en metadata
+ */
+bool actualizar_tamanio_metadata(char *punto_montaje, char *nombre_file, char *nombre_tag, int nuevo_tamanio_bytes, t_log *logger);
 
 #endif

@@ -46,4 +46,14 @@ int storage_handle_filesystem_operation(t_worker_info *worker_info,
 void storage_handle_worker_disconnect(t_log *logger, int worker_id,
                                       int socket_conexion);
 
+
+//agregar descripcion
+
+void handle_create_file(t_worker_info *worker_info, t_log *logger);
+void truncate_file(t_worker_info *worker_info, t_log *logger);
+void handle_write_file(t_worker_info *worker_info, t_log *logger); 
+void handle_read_file(t_worker_info *worker_info, t_log *logger);  
+void handle_tag_file(t_worker_info *worker_info, t_log *logger);
+void handle_commit_file(t_worker_info *worker_info, t_log *logger);
+void handle_delete_file(t_worker_info *worker_info, t_log *logger);
 #endif /* STORAGE_CONNECTION_HANDLER_H_ */
