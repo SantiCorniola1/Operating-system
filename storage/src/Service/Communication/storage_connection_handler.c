@@ -1,10 +1,18 @@
 #include "../../Include/Communication/storage_connection_handler.h"
 #include "../../Include/Communication/storage_message_serialization.h"
-#include "../../Include/storage_filesystem_utils.h"
+#include "../../Include/storage_operation_handlers.h"
+#include "../../Include/storage_init.h"
+#include "../../Include/storage_config.h"
+#include <sys/socket.h>
+#include <unistd.h>
+#include <pthread.h>
 
 // Variable global para contar workers conectados (thread-safe con mutex)
 static int workers_conectados = 0;
 static pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
+
+// Declaración externa del superblock
+extern t_superblock *superblock;
 
 void storage_process_connections(void *args)
 {
@@ -16,13 +24,11 @@ void storage_process_connections(void *args)
     log_debug(logger, "Nueva conexión establecida en socket %d", socket_conexion);
 
     op_code_t op_code;
-    int worker_id = -1;              // Inicializar worker_id
-    t_worker_info worker_info = {0}; // Inicializar estructura
-    // bool hand_shake_realizado = false; esta linea no se usa, ver si falta agregar algo
+    int worker_id = -1;
+    t_worker_info worker_info = {0};
 
     while (socket_conexion != -1)
     {
-        // Log para diagnosticar qué datos se están recibiendo
         log_debug(logger, "[DEBUG] Storage esperando op_code en socket %d", socket_conexion);
 
         if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0)
@@ -31,10 +37,9 @@ void storage_process_connections(void *args)
             break;
         }
 
-        // Log detallado del op_code recibido
         log_debug(logger, "[DEBUG] Storage recibió op_code: %d (0x%x) en socket %d", op_code, op_code, socket_conexion);
 
-        switch (op_code) // Procesa las conexiones entrantes
+        switch (op_code)
         {
         case HANDSHAKEWORKER:
             log_debug(logger, "## Se conecta un Worker");
@@ -95,20 +100,28 @@ int storage_handle_worker_handshake(t_log *logger, int socket_conexion)
 {
     log_debug(logger, "Procesando handshake con Worker en socket %d", socket_conexion);
 
-    // TODO: Recibir ID del worker del mensaje
     int worker_id;
 
     if (recv(socket_conexion, &worker_id, sizeof(int), MSG_WAITALL) <= 0)
     {
         log_error(logger, "Error al recibir worker_id");
-
         return -1;
     }
 
     log_debug(logger, "Handshake con Worker %d completado", worker_id);
 
-    // TODO: Enviar confirmación de handshake al worker
-    // TODO: Enviar información del filesystem (tamaño de bloque, etc.)
+    if (superblock == NULL && !leer_superblock(config->punto_montaje, logger))
+    {
+        log_error(logger, "No se pudo leer el superbloque para responder handshake");
+        return -1;
+    }
+
+    uint32_t block_size = (uint32_t)superblock->block_size;
+    if (send(socket_conexion, &block_size, sizeof(uint32_t), 0) <= 0)
+    {
+        log_error(logger, "Error al enviar block_size al Worker %d", worker_id);
+        return -1;
+    }
 
     return worker_id;
 }
@@ -120,39 +133,40 @@ int storage_handle_filesystem_operation(t_worker_info *worker_info, op_code_t op
 
     log_debug(logger, "Procesando operación del filesystem %d para Worker %d", op_code, worker_id);
 
-    switch (op_code) // recordar agregar por cada acceso a bloque Sleep(config.retardo_acceso_bloque);
+    switch (op_code)
     {
     case OP_CREATE:
-        // agergar : Sleep(config.retardo_operacion);
         handle_create_file(worker_info, logger);
         break;
 
     case OP_TRUNCATE:
-        // agergar : Sleep(config.retardo_operacion);
+        handle_truncate_file(worker_info, logger);
         break;
 
     case OP_WRITE:
-        // agergar : Sleep(config.retardo_operacion);
+    case OP_WRITE_BLOCK:
+        handle_write_file(worker_info, logger);
         break;
 
     case OP_READ:
-        // agergar : Sleep(config.retardo_operacion);
+    case OP_READ_BLOCK:
+        handle_read_file(worker_info, logger);
         break;
 
     case OP_TAG:
-        // agergar : Sleep(config.retardo_operacion);
+        handle_tag_file(worker_info, logger);
         break;
 
     case OP_COMMIT:
-        // agergar : Sleep(config.retardo_operacion);
+        handle_commit_file(worker_info, logger);
         break;
+
     case OP_DELETE:
-        // agergar : Sleep(config.retardo_operacion);
+        handle_delete_file(worker_info, logger);
         break;
 
     default:
         log_warning(logger, "Operación del filesystem no reconocida: %d", op_code);
-
         break;
     }
 
@@ -170,162 +184,4 @@ void storage_handle_worker_disconnect(t_log *logger, int worker_id, int socket_c
     // Cerrar socket
     close(socket_conexion);
     log_debug(logger, "Conexión cerrada para Worker %d (socket %d)", worker_id, socket_conexion);
-}
-
-
-// logica para manejar los case
-
-void handle_create_file(t_worker_info *worker_info, t_log *logger)
-{
-    t_info_file instr;
-    int result = EXIT_FAILURE; // Valor por defecto en caso de error
-
-
-    if (deserialize_file_instruction(worker_info->socket_conexion, &instr))
-    {
-        log_error(logger, "Error deserializando CREATE del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
-        return;
-    }
-
-    if (!crear_sub_file(NULL, instr.file_name, instr.file_tag, logger))
-    {
-        log_error(logger, "Error creando File %s:%s", instr.file_name, instr.file_tag);
-        result = EXIT_FAILURE;
-    }
-    else
-    {
-        log_info(logger, "%u - File Creado %s:%s", instr.query_id, instr.file_name, instr.file_tag);
-        result = EXIT_SUCCESS;
-    }
-
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
-        {
-            log_error(logger,"No se pudo enviar resultado de CREATE al worker %d",worker_info->worker_id);
-        }
-    free(instr.file_name);
-    free(instr.file_tag);
-}
-
-void truncate_file(t_worker_info *worker_info, t_log *logger)
-{
-    t_truncate_file instr;
-    int result = EXIT_FAILURE; // Valor por defecto en caso de error
-
-    if (deserialize_truncate_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
-    {
-        log_error(logger, "Error deserializando TRUNCATE del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
-        return;
-    }
-
-    int cantidad_bloques_actual = retornar_cant_bloques_file(NULL, instr.file_name, instr.file_tag, logger);
-    int cantidad_bloques_pedida = instr.size / superblock->fs_size;
-
-    if(cantidad_bloques_actual < cantidad_bloques_pedida)
-    {
-        int bloques_a_agregar = cantidad_bloques_pedida - cantidad_bloques_actual; 
-        if(agregar_bloques_file(instr.file_name,instr.file_tag,cantidad_bloques_actual
-                                ,bloques_a_agregar,logger,instr.query_id))
-        {
-            result = EXIT_SUCCESS;
-        }
-    }
-    else if(cantidad_bloques_actual > cantidad_bloques_pedida)
-    {
-        //if(eliminar_bloques_file())
-        //{
-        //    result = EXIT_SUCCESS;
-        //}
-    }
-    else
-    {
-        log_info(logger, "El tamaño solicitado es igual al actual, no se realizan cambios - File: %s, Tag: %s", instr.file_name, instr.file_tag);
-        result = EXIT_SUCCESS;
-    }
-
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
-    {
-        log_error(logger,"No se pudo enviar resultado de TRUNCATE al worker %d", worker_info->worker_id);
-    }
-        
-    free(instr.file_name);
-    free(instr.file_tag);
-}
-
-void handle_commit_file(t_worker_info *worker_info, t_log *logger)
-{
-    t_info_file instr; 
-    int result = EXIT_FAILURE; 
-
-    if (deserialize_file_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
-    {
-        log_error(logger, "Error deserializando COMMIT del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
-        return;
-    }
-    
-    // LÓGICA 
- 
-
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
-    {
-        log_error(logger,"No se pudo enviar resultado de COMMIT al worker %d", worker_info->worker_id);
-    }
-    free(instr.file_name);
-    free(instr.file_tag);
-}
-
-void handle_delete_file(t_worker_info *worker_info, t_log *logger)
-{
-    t_info_file instr; 
-    int result = EXIT_FAILURE; 
-
-    if (deserialize_file_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
-    {
-        log_error(logger, "Error deserializando DELETE del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
-        return;
-    }
-    
-    // LÓGICA 
-    
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
-    {
-        log_error(logger,"No se pudo enviar resultado de DELETE al worker %d", worker_info->worker_id);
-    }
-    free(instr.file_name);
-    free(instr.file_tag);
-}
-
-void handle_tag_file(t_worker_info *worker_info, t_log *logger)
-{
-    t_tag_file instr;
-    int result = EXIT_FAILURE;
-
-    if (deserialize_tag_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
-    {
-        log_error(logger, "Error deserializando TAG del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
-        return;
-    }
-    
-    // LÓGICA 
-    
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
-    {
-        log_error(logger,"No se pudo enviar resultado de TAG al worker %d", worker_info->worker_id);
-    }
-    free(instr.file_name);
-    free(instr.file_tag);
-    free(instr.new_file_name);
-    free(instr.new_file_tag);
-}
-
-void handle_write_file(t_worker_info *worker_info, t_log *logger)
-{
-}
-
-void handle_read_file(t_worker_info *worker_info, t_log *logger)
-{
 }
