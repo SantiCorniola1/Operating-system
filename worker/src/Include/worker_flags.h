@@ -9,5 +9,7 @@ void set_connections_status(int status);
 int get_query_exit_status();
 void set_query_exit_status(int status);
 
+int get_desalojo_status();  
+void set_desalojo_status(int status);
 
 #endif /* WORKER_FLAGS_H_ */

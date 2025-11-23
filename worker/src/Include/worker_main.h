@@ -7,7 +7,7 @@
 #include <commons/config.h>
 #include <commons/log.h>
 #include <pthread.h>
-#include <commons/collections/dictionary.h>
+#include <commons/collections/list.h>
 #include <sys/socket.h>
 #include <netdb.h>
 #include <unistd.h>

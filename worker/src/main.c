@@ -7,7 +7,9 @@
 #include "Include/worker_flags.h"
 #include "Include/worker_semaphores.h"
 #include "Include/Memory/memory_structure.h"
+#include "Include/clear_structs.h"
 
+op_code_t desalojo_code = DESALOJO;
 
 int main(int argc, char* argv[]) {
     // Validar argumentos según consigna: ./bin/worker [archivo_config] [ID Worker]
@@ -69,7 +71,7 @@ int main(int argc, char* argv[]) {
 
     t_query_request* query_request;
 
-    t_dictionary* query_instructions = dictionary_create();
+    t_list* query_instructions = list_create();
 
     // Inicializar la estructura de la query
     query_request = malloc(sizeof(t_query_request));
@@ -93,21 +95,20 @@ int main(int argc, char* argv[]) {
     while (get_connections_status())
     {
         wait_query_request();
+        query_request->pc = 0;
+        list_clean_instructions(query_instructions);
 
         // Parsear archivo query
         if(parse_file(query_request, query_instructions) != 0) {
             log_error(logger, "Error al parsear query en Worker %d", worker_id);
             break;
         }
-        set_query_exit_status(1); // Reiniciar el estado de salida de la query
+        set_query_exit_status(0); // Reiniciar el estado de salida de la query
 
         log_debug(logger, "Iniciando ejecución de la query %s en Worker %d, PC: %d", query_request->query_name, worker_id, query_request->pc);
-        while (get_query_exit_status() && get_connections_status())
+        while (get_connections_status())
         {
-            // Obtengo la clave del diccionario como string
-            char key[12];
-            snprintf(key, sizeof(key), "%d", query_request->pc);
-            t_instruction* instruction = dictionary_get(query_instructions, key);
+            t_instruction* instruction = list_get(query_instructions, query_request->pc);
             if (instruction == NULL) {
                 log_debug(logger, "No hay más instrucciones para ejecutar en la query %s", query_request->query_name);
                 return EXIT_FAILURE;
@@ -116,23 +117,37 @@ int main(int argc, char* argv[]) {
                 log_error(logger, "Error al procesar instrucción en Worker %d", worker_id);
                 break;
             }
-            if(get_query_exit_status() == 0) {
+            query_request->pc++;
+            if(get_query_exit_status() || get_desalojo_status()) {
+                if(!get_query_exit_status())
+                {
+                    if(send(connections->socket_master, &desalojo_code, sizeof(op_code_t), 0) == -1) {
+                        log_error(logger, "Worker %d: Error al notificar al Master sobre cierre de conexión", worker_id);
+                        set_connections_status(0);
+                        break;
+                    }
+                    set_desalojo_status(0);
+                }
                 log_debug(logger, "Devolviendo query %s al Master", query_request->query_name);
-                if (serialize_query(query_request, connections->socket_master) == EXIT_FAILURE) {
+                if (serialize_query(connections->socket_master, query_request->query_id, query_request->pc) == EXIT_FAILURE) {
                     log_error(logger, "Error al serializar query para el Master en Worker %d", worker_id);
                     set_connections_status(0);
                 }
+                break;
             }
-            query_request->pc++;
         }
         
         
     }
 
     // Limpiar recursos
+    clear_instruction_list(query_instructions);
     worker_close_connections(connections);
     destruir_config_worker();
     log_destroy(logger);
 
     return 0;
 }
+
+
+

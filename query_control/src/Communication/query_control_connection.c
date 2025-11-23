@@ -125,32 +125,18 @@ int query_control_wait_for_messages(t_query_control_connection* connection)
             
             case ENVIO_READ:
 
-                log_debug(logger, "## Mensaje de lectura recibido");
-                int msg_size;
-                if (recv(socket_master, &msg_size, sizeof(int), MSG_WAITALL) <= 0) 
-                {
-                    log_error(logger, "Error al recibir tamaño de query_name");
-                    return -1;
-                }
-
-                char* msg = malloc(msg_size);
-                if (!msg) {
-                    log_error(logger, "Error al reservar memoria para query_name");
-                    return -1;
-                }
-
-                if (recv(socket_master, msg, msg_size, MSG_WAITALL) <= 0) {
-                    log_error(logger, "Error al recibir msg");
-                    free(msg);
-                    return -1;
-                }
-
-                log_info(logger, "Mensaje de lectura recibido del Master: %s", msg);
-                break;
-
-                default:
-                    log_warning(logger, "Op_code no reconocido del Master: %d", op_code);
-                    // TODO: Procesar diferentes tipos de mensajes
+                    char* file_tag = NULL;
+                    char* data = NULL;
+                    uint32_t data_size = 0;
+                    if (deserialize_read_to_master(socket_master, &file_tag, &data, &data_size) == -1) {
+                        log_error(logger, "Error al deserializar mensaje de lectura del Master");
+                        break;
+                    }
+                    log_info(logger, "Lectura de File: “## Lectura realizada: File <%s>, contenido: <%s>”",
+                             file_tag ? file_tag : "NULL", data ? (char*)data : "NULL");
+                    //liberar memoria
+                    if (file_tag) free(file_tag);
+                    if (data) free(data);
                     break;
 
                 case DISC:
@@ -213,5 +199,64 @@ void recv_exit_notifications(int socket,t_log* logger) {
     }
 
     log_info(logger, "Finalización de la Query: “## Query Finalizada - <%s>”", mensaje);
+
+    op_code_t close_code = CLOSE_CONNECTION;
+    
+    send(socket, &close_code, sizeof(op_code_t), 0);
+
+
     free(mensaje);
+}
+int deserialize_read_to_master(int socket_master, char **out_file_tag, void **out_data, uint32_t *out_data_size)
+{
+    if (!out_file_tag || !out_data || !out_data_size) return -1;
+
+    uint32_t stream_size = 0;
+    ssize_t bytes = recv(socket_master, &stream_size, sizeof(uint32_t), MSG_WAITALL);
+    if (bytes != (ssize_t)sizeof(uint32_t)) return -1;
+
+    if (stream_size < (uint32_t)(sizeof(uint32_t) + sizeof(uint32_t))) {
+        // mínimo: tag_length(uint32_t) + data_length(uint32_t)
+        return -1;
+    }
+
+    void *stream = malloc(stream_size);
+    if (!stream) return -1;
+
+    bytes = recv(socket_master, stream, stream_size, MSG_WAITALL);
+    if (bytes != (ssize_t)stream_size) {
+        free(stream);
+        return -1;
+    }
+
+    uint32_t offset = 0;
+    uint32_t tag_len = 0;
+    memcpy(&tag_len, (uint8_t*)stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    if (offset + tag_len + sizeof(uint32_t) > stream_size) { free(stream); return -1; }
+
+    *out_file_tag = malloc(tag_len + 1);
+    if (!*out_file_tag) { free(stream); return -1; }
+    if (tag_len > 0) memcpy(*out_file_tag, (uint8_t*)stream + offset, tag_len);
+    (*out_file_tag)[tag_len] = '\0';
+    offset += tag_len;
+
+    uint32_t data_len = 0;
+    memcpy(&data_len, (uint8_t*)stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    if (offset + data_len > stream_size) { free(*out_file_tag); free(stream); return -1; }
+
+    *out_data_size = data_len;
+    if (data_len > 0) {
+        *out_data = malloc(data_len);
+        if (!*out_data) { free(*out_file_tag); free(stream); return -1; }
+        memcpy(*out_data, (uint8_t*)stream + offset, data_len);
+    } else {
+        *out_data = NULL;
+    }
+
+    free(stream);
+    return 0;
 }
