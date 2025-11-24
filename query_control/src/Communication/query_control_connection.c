@@ -4,7 +4,7 @@
 t_query_control_connection* query_control_init_connection(char* ip_master, char* puerto_master,
                                                         char* query_name, int prioridad, t_log* logger)
 {
-    log_info(logger, "Inicializando conexión Query Control");
+    log_debug(logger, "Inicializando conexión Query Control");
 
     t_query_control_connection* connection = malloc(sizeof(t_query_control_connection));
     if (connection == NULL) {
@@ -40,7 +40,8 @@ t_query_control_connection* query_control_init_connection(char* ip_master, char*
         return NULL;
     }
 
-    log_info(logger, "Query Control inicializado correctamente");
+    log_info(logger, "Conexión al master: “## Conexión al Master exitosa. IP: <%i>, Puerto: <%i>”",
+             ip_master, puerto_master);
     return connection;
 }
 
@@ -95,7 +96,7 @@ int query_control_send_query(t_query_control_connection* connection)
         return -1;
     }
 
-    log_info(logger, "## Solicitud de ejecución de Query: %s, prioridad: %d",
+    log_info(logger, "Envío de Query: “## Solicitud de ejecución de Query: %s, prioridad: %d",
              connection->query_name, connection->prioridad);
 
     return 0;
@@ -173,7 +174,7 @@ void query_control_close_connection(t_query_control_connection* connection)
             free(connection->puerto_master);
         }
 
-        log_info(connection->logger, "Query Control: Conexión cerrada y recursos liberados");
+        log_debug(connection->logger, "Query Control: Conexión cerrada y recursos liberados");
         free(connection);
     }
 }

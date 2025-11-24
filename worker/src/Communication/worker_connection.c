@@ -20,13 +20,12 @@ t_worker_connections* worker_init_connections(int worker_id, t_log* logger)
 
     // PASO 1: Conectar al Storage primero 
     log_debug(logger, "Conectando Worker %d al Storage...", worker_id);
-    set_config_tam_bloque(128); // Inicializo con 1 para evitar errores antes de la conexión
-    // connections->socket_storage = worker_connect_to_storage(worker_id, logger);
-    // if (connections->socket_storage == -1) {
-    //     log_error(logger, "Error al conectar Worker %d al Storage", worker_id);
-    //     free(connections);
-    //     return NULL;
-    // }
+    connections->socket_storage = worker_connect_to_storage(worker_id, logger);
+    if (connections->socket_storage == -1) {
+        log_error(logger, "Error al conectar Worker %d al Storage", worker_id);
+        free(connections);
+        return NULL;
+    }
 
     // PASO 2: Conectar al Master después del Storage
     log_debug(logger, "Conectando Worker %d al Master...", worker_id);

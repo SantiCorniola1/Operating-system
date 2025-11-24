@@ -3,6 +3,7 @@
 #include <commons/collections/list.h>
 #include <commons/string.h>
 #include <string.h>
+#include "Include/Files/query_functions.h"
 
 
 real_memory_space_t* memory_space; 
@@ -226,21 +227,30 @@ static int victim_clockm_index(void) {
 }
 
 // --- escribir víctima sucia a Storage (bloque lógico -> físico en Storage) ---
-static int writeback(page_entry_t* e, int socket_storage, t_log* logger) {
+static int writeback(page_entry_t* e, t_worker_connections* connections, t_log* logger) {
     void* src = memory_frame_ptr((uint32_t)e->frame);
     if (!src) return EXIT_FAILURE;
 
-    if (serialize_write_block(socket_storage, e->id.file, e->id.tag, e->id.page,
+    if (serialize_write_block(connections->socket_storage, e->id.file, e->id.tag, e->id.page,
                               src, memory_space->page_size) != EXIT_SUCCESS) {
         log_error(logger, "Writeback falló %s:%s page=%u", e->id.file, e->id.tag, e->id.page);
         return EXIT_FAILURE;
     }
+
+    int storage_response = recieve_response_from_storage(connections, logger);
+    if (storage_response == EXIT_FAILURE) {
+        log_error(logger, "Error al recibir respuesta del Storage tras WRITE_BLOCK");
+        return EXIT_FAILURE;
+    } else if (storage_response == 2) {
+        return EXIT_SUCCESS;
+    }
+
     e->modified = false;
     return EXIT_SUCCESS;
 }
 
 // --- cargar página desde Storage a un marco ---
-static int load_from_storage(page_entry_t* e, int socket_storage, t_log* logger) {
+static int load_from_storage(page_entry_t* e, t_worker_connections* connections, t_log* logger) {
     int frame = reserve_frame();
     if (frame < 0) {
         // seleccionar víctima global
@@ -249,7 +259,7 @@ static int load_from_storage(page_entry_t* e, int socket_storage, t_log* logger)
         page_entry_t* v = list_get(page_table, victim_idx);
 
 
-        if (v->modified && writeback(v, socket_storage, logger) != EXIT_SUCCESS) {
+        if (v->modified && writeback(v, connections, logger) != EXIT_SUCCESS) {
             return EXIT_FAILURE;
         }
 
@@ -258,18 +268,28 @@ static int load_from_storage(page_entry_t* e, int socket_storage, t_log* logger)
         v->present = false;
         v->use = false;
         v->last_use_ts = 0;
-        // (opcional) next_tick(); // si querés “marcar” el evento de reemplazo
     }
 
     // pedir bloque lógico al Storage
     void* dest = memory_frame_ptr((uint32_t)frame);
     if (!dest) return EXIT_FAILURE;
 
-    if (serialize_read_block(socket_storage, e->id.file, e->id.tag, e->id.page) != EXIT_SUCCESS) {
+    log_debug(logger, "Cargando página %s:%s page=%u en frame %d", e->id.file, e->id.tag, e->id.page, frame);
+
+    if (serialize_read_block(connections->socket_storage, e->id.file, e->id.tag, e->id.page) != EXIT_SUCCESS) {
         return EXIT_FAILURE;
     }
+
+    int storage_response = recieve_response_from_storage(connections, logger);
+    if (storage_response == EXIT_FAILURE) {
+        log_error(logger, "Error al recibir respuesta del Storage tras READ_BLOCK");
+        return EXIT_FAILURE;
+    } else if (storage_response == 2) {
+        return EXIT_SUCCESS;
+    }
+
     // Recibir el bloque (page_size bytes)
-    if (recv_block_exact(socket_storage, dest, memory_space->page_size) != EXIT_SUCCESS) {
+    if (recv_block_exact(connections->socket_storage, dest, memory_space->page_size) != EXIT_SUCCESS) {
         return EXIT_FAILURE;
     }
 
@@ -285,25 +305,25 @@ static int load_from_storage(page_entry_t* e, int socket_storage, t_log* logger)
 void mm_set_algorithm_clockm(bool enabled) { use_clockm = enabled; }
 
 page_entry_t* mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page,
-                                  int socket_storage, t_log* logger)
+                                  t_worker_connections* connections, t_log* logger)
 {
     if (!page_table) page_table = list_create();
     page_entry_t* e = ensure_entry(file, tag, logical_page);
     if (!e->present) {
         printf("Cargando página %s:%s page=%u\n", file, tag, logical_page);
-        if (load_from_storage(e, socket_storage, logger) != EXIT_SUCCESS) return NULL;
+        if (load_from_storage(e, connections, logger) != EXIT_SUCCESS) return NULL;
     }
     e->use = true;
     e->last_use_ts = next_tick(); //
     return e;
 }
 
-int mm_flush_file_tag(const char* file, const char* tag, int socket_storage, t_log* logger) {
+int mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* connections, t_log* logger) {
     if (!page_table) return EXIT_SUCCESS;
     for (int i = 0; i < list_size(page_table); ++i) {
         page_entry_t* e = list_get(page_table, i);
         if (!strcmp(e->id.file, file) && !strcmp(e->id.tag, tag) && e->present && e->modified) {
-            if (writeback(e, socket_storage, logger) != EXIT_SUCCESS) return EXIT_FAILURE;
+            if (writeback(e, connections, logger) != EXIT_SUCCESS) return EXIT_FAILURE;
         }
     }
     return EXIT_SUCCESS;

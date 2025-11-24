@@ -5,6 +5,7 @@
 #include "Include/worker_config.h"
 #include "Include/worker_flags.h"
 
+
 int deserialize_query(t_query_request* query_request, int socket_master);
 
 int serialize_query(int master_socket, uint32_t pid, uint32_t pc);
@@ -19,5 +20,7 @@ int serialize_write_block(int storage_socket, const char* file, const char* tag,
                           const void* data, uint32_t size);
 int recv_block_exact(int storage_socket, void* dest, uint32_t size);
 int serialize_read_to_master(int worker_socket, const void* data, char * file_tag);
+
+
 
 #endif /* WORKER_MESSAGE_SERIALIZATION_H_ */

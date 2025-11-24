@@ -339,7 +339,7 @@ static bool can_execute_query(querys_conectadas_t* query, char* algoritmo, t_log
             //TODO santi hoy: me parece que esta funcion de find worker_with_lowest_priority_query no está devolviendo nada 
 
             if (worker_to_preempt) {
-                log_info(logger, "Iniciando desalojo en worker %d para ejecutar PID %d con mayor prioridad",
+                log_debug(logger, "Iniciando desalojo en worker %d para ejecutar PID %d con mayor prioridad",
                          worker_to_preempt->id, query->pid);
 
                

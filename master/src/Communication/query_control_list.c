@@ -106,6 +106,13 @@ querys_conectadas_t* find_query_by_pid(int pid) {
     return NULL;
 }
 
+int count_query_control_connected_list() {
+    pthread_mutex_lock(&m_query_control);
+    int count = list_size(query_control_connected_list);
+    pthread_mutex_unlock(&m_query_control);
+    return count;
+}
+
 
 int find_socket_worker_by_query_socket(int socket_query) {
     pthread_mutex_lock(&m_query_control);

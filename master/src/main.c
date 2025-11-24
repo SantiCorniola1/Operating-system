@@ -22,7 +22,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Iniciando modulo Master");
+    log_debug(logger, "Iniciando modulo Master");
 
     init_query_control_connected_list();
     init_workers_list();
@@ -45,7 +45,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Master servidor iniciado en puerto %s", config->puerto_escucha);
+    log_debug(logger, "Master servidor iniciado en puerto %s", config->puerto_escucha);
 
     // Inicializar argumentos para el planificador
     sts_args_t planificador_args = {
@@ -68,7 +68,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Planificador iniciado correctamente");
+    log_debug(logger, "Planificador iniciado correctamente");
 
     aging_args_t aging_args = {
         .logger = logger,
@@ -83,7 +83,7 @@ int main(int argc, char* argv[]) {
             log_error(logger, "Error al crear el hilo de aging");
             // No abortamos; se sigue con servidor. Alternativamente podrías limpiar y salir.
         } else {
-            log_info(logger, "Hilo de aging iniciado correctamente");
+            log_debug(logger, "Hilo de aging iniciado correctamente");
         }
 
     }

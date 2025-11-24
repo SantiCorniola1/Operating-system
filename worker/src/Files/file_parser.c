@@ -76,3 +76,18 @@ int map_instruction_code(const char* code_str) {
     if (strcmp(code_str, "END") == 0) return END;
     return -1; // Código no reconocido
 }
+
+char *get_instruction_string(int instruction_code) {
+    switch (instruction_code) {
+        case READ: return "READ";
+        case WRITE: return "WRITE";
+        case CREATE: return "CREATE";
+        case DELETE: return "DELETE";
+        case TRUNCATE: return "TRUNCATE";
+        case TAG: return "TAG";
+        case COMMIT: return "COMMIT";
+        case FLUSH: return "FLUSH";
+        case END: return "END";
+        default: return "UNKNOWN";
+    }
+}

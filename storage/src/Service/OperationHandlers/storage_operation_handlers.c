@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include "utils/utils.h"
 
 #define INITIAL_FILE_NAME "initial_file"
 #define INITIAL_TAG_NAME "BASE"
@@ -65,8 +66,8 @@ void handle_create_file(t_worker_info *worker_info, t_log *logger)
     }
     else
     {
-        log_info(logger, "%u - File Creado %s:%s", instr.query_id, instr.file_name, instr.file_tag);
-        result = EXIT_SUCCESS;
+        log_info(logger, "##%u - File Creado %s:%s", instr.query_id, instr.file_name, instr.file_tag);
+        result = OPERACION_OK;
     }
 
     if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
@@ -95,6 +96,7 @@ void handle_truncate_file(t_worker_info *worker_info, t_log *logger)
     if (cantidad_bloques_actual < 0)
     {
         log_error(logger, "No se pudo obtener la cantidad de bloques para %s:%s", instr.file_name, instr.file_tag);
+
     }
     else
     {
@@ -118,7 +120,10 @@ void handle_truncate_file(t_worker_info *worker_info, t_log *logger)
                     if (agregar_bloques_file(config->punto_montaje, instr.file_name, instr.file_tag, cantidad_bloques_actual,
                                              bloques_a_agregar, logger, instr.query_id))
                     {
-                        result = EXIT_SUCCESS;
+                        result = OPERACION_OK;
+                    }
+                    else {
+
                     }
                 }
                 else if (cantidad_bloques_actual > cantidad_bloques_pedida)
@@ -127,16 +132,16 @@ void handle_truncate_file(t_worker_info *worker_info, t_log *logger)
                     if (eliminar_bloques_file(config->punto_montaje, instr.file_name, instr.file_tag, cantidad_bloques_actual,
                                               bloques_a_eliminar, logger, instr.query_id))
                     {
-                        result = EXIT_SUCCESS;
+                        result = OPERACION_OK;
                     }
                 }
                 else
                 {
                     log_info(logger, "El tamaño solicitado es igual al actual, no se realizan cambios - File: %s, Tag: %s", instr.file_name, instr.file_tag);
-                    result = EXIT_SUCCESS;
+                    result = OPERACION_OK;
                 }
 
-                if (result == EXIT_SUCCESS)
+                if (result == OPERACION_OK)
                 {
                     log_info(logger, "##%u - File Truncado %s:%s - Tamaño: %u", instr.query_id, instr.file_name, instr.file_tag, instr.size);
                 }
@@ -156,7 +161,7 @@ void handle_truncate_file(t_worker_info *worker_info, t_log *logger)
 void handle_write_file(t_worker_info *worker_info, t_log *logger)
 {
     t_write_file instr = {0};
-
+    op_code_t op_code;
     if (deserialize_write_file(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
         log_error(logger, "Error deserializando WRITE del worker %d", worker_info->worker_id);
@@ -189,6 +194,11 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
     {
         log_error(logger, "WRITE no permitido sobre %s:%s en estado COMMITED", instr.file_name, instr.file_tag);
         destruir_metadata(metadata);
+        op_code = ESCRITURA_NO_PERMITIDA;
+        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+            log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
+            return;
+        }
         goto cleanup;
     }
 
@@ -197,6 +207,11 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
         log_error(logger, "WRITE fuera de rango para %s:%s - bloque %u (total %d)",
                   instr.file_name, instr.file_tag, instr.logical_block, metadata->blocks_count);
         destruir_metadata(metadata);
+        op_code = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+            log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
+            return;
+        }
         goto cleanup;
     }
 
@@ -226,6 +241,11 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
         if (nuevo_bloque == -1)
         {
             log_error(logger, "No hay bloques disponibles para WRITE copy-on-write");
+            op_code = ESPACIO_INSUFICIENTE;
+             if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+            log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
+            return;
+        }
             destruir_metadata(metadata);
             goto cleanup;
         }
@@ -251,10 +271,10 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
             goto cleanup;
         }
 
-        if (!crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, instr.logical_block, nuevo_bloque, logger))
+        if (!crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, instr.logical_block, nuevo_bloque, logger, instr.query_id))
         {
             marcar_bloque_libre(config->punto_montaje, nuevo_bloque, superblock->fs_size, superblock->block_size, logger, instr.query_id);
-            crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, instr.logical_block, bloque_fisico_actual, logger);
+            crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, instr.logical_block, bloque_fisico_actual, logger,instr.query_id);
             destruir_metadata(metadata);
             goto cleanup;
         }
@@ -282,6 +302,12 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
 
     log_info(logger, "##%u - Bloque Lógico Escrito %s:%s - Número de Bloque: %u",
              instr.query_id, instr.file_name, instr.file_tag, instr.logical_block);
+    
+    op_code = OPERACION_OK;
+    if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+        log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
+        return;
+    }
 
     destruir_metadata(metadata);
 
@@ -299,6 +325,7 @@ void handle_read_file(t_worker_info *worker_info, t_log *logger)
     bool data_sent = false;
     bool send_placeholder = false;
     size_t block_size = 0;
+    op_code_t op_code;
 
     if (deserialize_read_file(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
@@ -329,6 +356,12 @@ void handle_read_file(t_worker_info *worker_info, t_log *logger)
         log_error(logger, "Bloque lógico %u fuera de rango para %s:%s (tiene %d bloques)",
                   instr.logical_block, instr.file_name, instr.file_tag, cant_bloques);
         send_placeholder = true;
+        
+        op_code = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+            log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
+            return;
+        }
         goto send_response;
     }
 
@@ -368,7 +401,11 @@ void handle_read_file(t_worker_info *worker_info, t_log *logger)
         {
             memset((char *)block_content + bytes_read, 0, block_size - bytes_read);
         }
-
+        op_code = OPERACION_OK;
+        if(send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+            log_error(logger, "No se pudo enviar resultado de READ al worker %d", worker_info->worker_id); 
+            goto cleanup;
+        }
         if (send_all(worker_info->socket_conexion, block_content, block_size) == 0)
         {
             data_sent = true;
@@ -387,6 +424,12 @@ send_response:
         void *placeholder = calloc(1, block_size);
         if (placeholder != NULL)
         {
+            op_code = OPERACION_OK;
+            if(send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+                log_error(logger, "No se pudo enviar resultado de READ al worker %d", worker_info->worker_id);
+                free(placeholder);
+                goto cleanup;
+            }
             send_all(worker_info->socket_conexion, placeholder, block_size);
             free(placeholder);
         }
@@ -416,6 +459,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
     if (!existe_file_tag(config->punto_montaje, instr.file_name, instr.file_tag, logger))
     {
         log_error(logger, "TAG: El origen %s:%s no existe", instr.file_name, instr.file_tag);
+        result = TAG_INEXISTENTE;
         goto response;
     }
 
@@ -447,6 +491,8 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
             if (errno == EEXIST)
             {
                 log_error(logger, "TAG destino %s:%s ya existe", instr.new_file_name, instr.new_file_tag);
+                result = TAG_PREEXISTENTE;
+                
             }
             else
             {
@@ -493,7 +539,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
         for (int i = 0; i < metadata_origen->blocks_count; i++)
         {
             int bloque_fisico = metadata_origen->blocks[i];
-            if (!crear_hard_link_bloque(config->punto_montaje, instr.new_file_name, instr.new_file_tag, i, bloque_fisico, logger))
+            if (!crear_hard_link_bloque(config->punto_montaje, instr.new_file_name, instr.new_file_tag, i, bloque_fisico, logger, instr.query_id))
             {
                 log_error(logger, "Error al crear hard link para bloque %d en TAG destino", i);
                 free(metadata_dest.blocks);
@@ -511,7 +557,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
     }
 
     log_info(logger, "##%u - Tag creado %s:%s", instr.query_id, instr.new_file_name, instr.new_file_tag);
-    result = EXIT_SUCCESS;
+    result = OPERACION_OK;
 
     if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
     {
@@ -568,7 +614,7 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
         {
             log_info(logger, "El File:Tag %s:%s ya se encuentra COMMITED", instr.file_name, instr.file_tag);
             destruir_metadata(metadata);
-            result = EXIT_SUCCESS;
+            result = OPERACION_OK;
             goto response;
         }
 
@@ -609,9 +655,9 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
                 {
                     error_commit = true;
                 }
-                else if (!crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, i, bloque_existente, logger))
+                else if (!crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, i, bloque_existente, logger, instr.query_id))
                 {
-                    crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, i, bloque_fisico, logger);
+                    crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, i, bloque_fisico, logger, instr.query_id);
                     error_commit = true;
                 }
                 else
@@ -647,7 +693,7 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
             if (escribir_metadata(config->punto_montaje, instr.file_name, instr.file_tag, metadata, logger))
             {
                 log_info(logger, "##%u - Commit de File:Tag %s:%s", instr.query_id, instr.file_name, instr.file_tag);
-                result = EXIT_SUCCESS;
+                result = OPERACION_OK;
             }
             else
             {
@@ -754,7 +800,7 @@ void handle_delete_file(t_worker_info *worker_info, t_log *logger)
     }
 
     log_info(logger, "##%u - Tag Eliminado %s:%s", instr.query_id, instr.file_name, instr.file_tag);
-    result = EXIT_SUCCESS;
+    result = OPERACION_OK;
 
 response:
     if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)

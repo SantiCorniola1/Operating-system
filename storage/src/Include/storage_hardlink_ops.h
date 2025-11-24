@@ -3,6 +3,8 @@
 
 #include <stdbool.h>
 #include <commons/log.h>
+#include <stdint.h>
+
 
 /**
  * @brief Crea un hard link de un bloque lógico a un bloque físico
@@ -14,7 +16,7 @@
  * @param logger Logger para registrar eventos
  * @return true si se creó el hard link exitosamente, false en caso contrario
  */
-bool crear_hard_link_bloque(char *punto_montaje, char *nombre_file, char *nombre_tag, int bloque_logico, int bloque_fisico, t_log *logger);
+bool crear_hard_link_bloque(char *punto_montaje, char *nombre_file, char *nombre_tag, int bloque_logico, int bloque_fisico, t_log *logger, uint32_t query_id );
 
 /**
  * @brief Elimina un hard link de un bloque lógico

@@ -71,26 +71,6 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
     void* out = malloc(size);
     uint32_t written = 0;
 
-    // -------------------------------------HARDCODE--------------------------------------------
-
-    // Concateno el file y tag para enviar al master 
-    char* contenido_prueba = malloc(strlen("Santi Puto") + 1);
-    strcpy(contenido_prueba, "Santi Puto");
-    char* tag_file2 = malloc(strlen(instruction->param1) + strlen(instruction->param2) + 2);
-    strcpy(tag_file2, instruction->param1);
-    strcat(tag_file2, ":");
-    strcat(tag_file2, instruction->param2);
-
-    // enviar al master
-    if (serialize_read_to_master(connections->socket_master, contenido_prueba, tag_file2) != EXIT_SUCCESS) {
-        log_error(logger, "Error al enviar datos leídos al Master");
-        for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
-        list_destroy(parts);
-        free(out);
-        return EXIT_FAILURE;
-    }
-    return EXIT_SUCCESS;
-    // --------------------------------------------------------------------------------------
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
         page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections->socket_storage, logger);
@@ -143,9 +123,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
 
 int inst_write(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // WRITE <FILE> <TAG> <BASE> <CONTENIDO>
-    sleep(5);
     log_debug(logger, "Ejecutando función inst_write");
-    return EXIT_SUCCESS;
     uint32_t base = (uint32_t)atoi(instruction->param3);
     char* contenido = malloc(strlen(instruction->param4) + 1);
     strcpy(contenido, instruction->param4);
@@ -156,7 +134,7 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, t_
 
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
-        page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections->socket_storage, logger);
+        page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections, logger);
         if (!pe) 
         { 
             log_error(logger, "WRITE: no se pudo cargar pag %u", s->logical_page); 
@@ -171,13 +149,13 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, t_
 
         // marcar dirty + logs
         pe->modified = true;
-        log_info(logger, "Query %d: Acción: ESCRIBIR - Dirección Física: frame=%d+%u - Valor: <bin:%u bytes>",
-                 connections->worker_id, pe->frame, s->in_page_offset, s->length_in_this_page); // :contentReference[oaicite:15]{index=15}
 
         consumed += s->length_in_this_page;
     }
 
-    log_info(logger, "## Query %d: - Instrucción realizada: WRITE", connections->worker_id); // :contentReference[oaicite:16]{index=16}
+    // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
+    log_info(logger, "## Query %d: Acción: ESCRIBIR - Dirección Física: %s - Valor: %s",
+             connections->worker_id, instruction->param3, instruction->param4); 
 
     for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
     list_destroy(parts);
@@ -185,20 +163,13 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, t_
 }
 
 int inst_delete(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
-    // Implementación específica para DELETE
-    log_debug(logger, "Ejecutando función inst_delete con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
-    return EXIT_SUCCESS;
-    log_debug(logger, "Ejecutando función inst_delete con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
     if (serialize_delete_instruction(connections->socket_storage, instruction->param1, instruction->param2) != EXIT_SUCCESS) {
         log_error(logger, "Error al serializar la instrucción DELETE");
+        return EXIT_FAILURE;
+    }
+
+    if(recieve_response_from_storage(connections, logger) == EXIT_FAILURE) {
+        log_error(logger, "Error al recibir respuesta del Storage tras DELETE");
         return EXIT_FAILURE;
     }
 
@@ -208,21 +179,13 @@ int inst_delete(t_instruction* instruction, t_worker_connections* connections, t
 }
 
 int inst_create(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
-    // Implementación específica para CREATE
-    log_debug(logger, "Ejecutando función inst_create con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
-    return EXIT_SUCCESS;
-
-    log_debug(logger, "Ejecutando función inst_create con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
     if (serialize_create_instruction(connections->socket_storage, instruction->param1, instruction->param2) != EXIT_SUCCESS) {
         log_error(logger, "Error al serializar la instrucción CREATE");
+        return EXIT_FAILURE;
+    }
+    
+    if(recieve_response_from_storage(connections, logger) == EXIT_FAILURE) {
+        log_error(logger, "Error al recibir respuesta del Storage tras CREATE");
         return EXIT_FAILURE;
     }
 
@@ -230,62 +193,37 @@ int inst_create(t_instruction* instruction, t_worker_connections* connections, t
     return EXIT_SUCCESS;
 }
 int inst_truncate(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
-    // Implementación específica para TRUNCATE
-    log_debug(logger, "Ejecutando función inst_truncate con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
-    return EXIT_SUCCESS;
-
-    log_debug(logger, "Ejecutando función inst_truncate con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
     uint32_t size = atoi(instruction->param3);
     if (serialize_truncate_instruction(connections->socket_storage, instruction->param1, instruction->param2, size) != EXIT_SUCCESS) {
         log_error(logger, "Error al serializar la instrucción TRUNCATE");
         return EXIT_FAILURE;
     }
+
+    if(recieve_response_from_storage(connections, logger) == EXIT_FAILURE) {
+        log_error(logger, "Error al recibir respuesta del Storage tras TRUNCATE");
+        return EXIT_FAILURE;
+    }
+
     log_debug(logger, "Instrucción TRUNCATE procesada correctamente");
     return EXIT_SUCCESS;
 }
 int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
-    // Implementación específica para TAG
-    log_debug(logger, "Ejecutando función inst_tag con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
-    return EXIT_SUCCESS;
-    log_debug(logger, "Ejecutando función inst_tag con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
 
     if (serialize_tag_instruction(connections->socket_storage, instruction->param1, instruction->param2, instruction->param3, instruction->param4) != EXIT_SUCCESS) {
         log_error(logger, "Error al serializar la instrucción TAG");
         return EXIT_FAILURE;
     }
+
+    if(recieve_response_from_storage(connections, logger) == EXIT_FAILURE) {
+        log_error(logger, "Error al recibir respuesta del Storage tras TAG");
+        return EXIT_FAILURE;
+    }
+
     log_debug(logger, "Instrucción TAG procesada correctamente");
     return EXIT_SUCCESS;
 }
 
 int inst_commit(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
-    // Implementación específica para COMMIT
-    log_debug(logger, "Ejecutando función inst_commit con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
-    return EXIT_SUCCESS;
-    log_debug(logger, "Ejecutando función inst_commit con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
     
     if (inst_flush(instruction, connections, logger) != EXIT_SUCCESS) {
         log_error(logger, "Error al ejecutar FLUSH antes de COMMIT");
@@ -297,34 +235,26 @@ int inst_commit(t_instruction* instruction, t_worker_connections* connections, t
         log_error(logger, "Error al serializar la instrucción COMMIT");
         return EXIT_FAILURE;
     }
+
+    if(recieve_response_from_storage(connections, logger) == EXIT_FAILURE) {
+        log_error(logger, "Error al recibir respuesta del Storage tras COMMIT");
+        return EXIT_FAILURE;
+    }
     log_debug(logger, "Instrucción COMMIT procesada correctamente");
     return EXIT_SUCCESS;
 }
 int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // FLUSH <FILE:TAG>
-    log_debug(logger, "Ejecutando función inst_flush con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
-    return EXIT_SUCCESS;
 
-    if (mm_flush_file_tag(instruction->param1, instruction->param2, connections->socket_storage, logger) != EXIT_SUCCESS) {
+    if (mm_flush_file_tag(instruction->param1, instruction->param2, connections, logger) != EXIT_SUCCESS) {
         log_error(logger, "FLUSH: fallo al persistir %s:%s", instruction->param1, instruction->param2);
         return EXIT_FAILURE;
     }
-
-    log_info(logger, "## Query %d: - Instrucción realizada: FLUSH", connections->worker_id); // :contentReference[oaicite:17]{index=17}
     return EXIT_SUCCESS;
 }
 int inst_end(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // Implementación específica para END
     op_code_t end_code = END_COMAND;
-    log_debug(logger, "Ejecutando función inst_end con parámetros: %s, %s, %s, %s",
-           instruction->param1 ? instruction->param1 : "NULL",
-           instruction->param2 ? instruction->param2 : "NULL",
-           instruction->param3 ? instruction->param3 : "NULL",
-           instruction->param4 ? instruction->param4 : "NULL");
     set_query_exit_status(1); // Indicar que la query debe finalizar
     if(send(connections->socket_master, &end_code, sizeof(op_code_t), 0) == -1) {
         log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", connections->worker_id);
@@ -333,7 +263,7 @@ int inst_end(t_instruction* instruction, t_worker_connections* connections, t_lo
     return EXIT_SUCCESS;
 }
 
-int receive_response_from_storage(t_worker_connections* connections, t_log* logger) {
+int recieve_response_from_storage(t_worker_connections* connections, t_log* logger) {
     int socket_storage = connections->socket_storage;
     int worker_id = connections->worker_id;
 
@@ -364,26 +294,16 @@ int receive_response_from_storage(t_worker_connections* connections, t_log* logg
         case LECTURA_O_ESCRITURA_FUERA_DE_LIMITE:
             log_warning(logger, "Worker %d: Lectura o escritura fuera de límite recibido del Storage", worker_id);
             break;
-        default:
+        case OPERACION_OK:
             log_debug(logger, "Worker %d: Respuesta del Storage procesada correctamente", worker_id);
             return EXIT_SUCCESS;
             break;
     }
     if(send(connections->socket_master, &response_code, sizeof(op_code_t), 0) == -1) {
         log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", worker_id);
+        set_connections_status(0);
         return EXIT_FAILURE;
     }
     set_query_exit_status(1); // Terminar la ejecución de la query    
-    return EXIT_SUCCESS;
+    return 2;
 }
-
-
-// void split_file_tag(const char* param, char** file, char** tag) {
-//     char* p = strdup(param);
-//     char* sep = strchr(p, ':');
-//     *sep = '\0';
-//     *file = strdup(p);
-//     *tag  = strdup(sep+1);
-//     free(p);
-// }
-

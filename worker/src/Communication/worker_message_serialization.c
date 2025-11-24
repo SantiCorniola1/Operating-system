@@ -448,6 +448,7 @@ int serialize_read_block (int sock, const char* file, const char* tag, uint32_t 
     if (send(sock, &p->op_code, sizeof(op_code_t), 0) == -1) return EXIT_FAILURE;
     if (send(sock, &p->buffer->stream_size, sizeof(uint32_t), 0) == -1) return EXIT_FAILURE;
     if (send(sock, p->buffer->stream, p->buffer->stream_size, 0) == -1) return EXIT_FAILURE;
+
     return EXIT_SUCCESS;
 }
 

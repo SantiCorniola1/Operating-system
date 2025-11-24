@@ -114,10 +114,15 @@ int main(int argc, char* argv[]) {
                 log_debug(logger, "No hay más instrucciones para ejecutar en la query %s", query_request->query_name);
                 return EXIT_FAILURE;
             }
+            // Log Obligatorio "Fetch Instrucción: “## Query <QUERY_ID>: FETCH - Program Counter: <PROGRAM_COUNTER> - <INSTRUCCIÓN>”."
+            log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query_request->query_id, query_request->pc, get_instruction_string(instruction->instruction));
             if(process_instruction(instruction, connections, logger) != 0) {
                 log_error(logger, "Error al procesar instrucción en Worker %d", worker_id);
                 break;
             }
+            // Log Obligatorio "Instrucción realizada: “## Query <QUERY_ID>: - Instrucción realizada: <INSTRUCCIÓN>”."
+            log_info(logger, "## Query %d: - Instrucción realizada: %s", query_request->query_id, get_instruction_string(instruction->instruction));
+
             query_request->pc++;
             if(get_query_exit_status() || get_desalojo_status() || get_query_control_disconnected_status()) {
                 if (!get_query_control_disconnected_status()) {
@@ -137,6 +142,8 @@ int main(int argc, char* argv[]) {
                         set_connections_status(0);
                         break;
                     }
+                    // Log Obligatorio: Desalojo de Query: “## Query <QUERY_ID>: Desalojada por pedido del Master”
+                    log_info(logger, "## Query %d: Desalojada por pedido del Master", query_request->query_id);
                     set_desalojo_status(0);
                 }
                 log_debug(logger, "Devolviendo query %s al Master", query_request->query_name);

@@ -12,5 +12,6 @@ typedef struct {
 } aging_args_t;
 
 void* aging_loop(void* arg);
+void post_sem_aging();
 
 #endif  // AGING_H_

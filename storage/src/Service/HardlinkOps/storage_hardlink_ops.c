@@ -5,6 +5,8 @@
 #include <commons/string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <stdint.h>
+
 
 #define LOGICAL_BLOCKS_DIR "logical_blocks"
 
@@ -13,7 +15,7 @@ extern t_superblock *superblock;
 
 bool crear_hard_link_bloque(char *punto_montaje, char *nombre_file,
                             char *nombre_tag, int bloque_logico,
-                            int bloque_fisico, t_log *logger) {
+                            int bloque_fisico, t_log *logger, uint32_t query_id) {
   char *file_tag_path =
       generar_path_file_tag(punto_montaje, nombre_file, nombre_tag);
   char *logical_blocks_path =
@@ -39,8 +41,9 @@ bool crear_hard_link_bloque(char *punto_montaje, char *nombre_file,
   free(logical_block_path);
   free(physical_block_path);
 
-  log_debug(logger, "Hard link creado: bloque lógico %d -> bloque físico %d",
-            bloque_logico, bloque_fisico);
+  log_info(logger,
+        "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d",
+         query_id, nombre_file, nombre_tag, bloque_logico, bloque_fisico);
   return true;
 }
 

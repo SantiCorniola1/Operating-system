@@ -88,7 +88,7 @@ t_storage_config* leer_config_storage(char* config_path, t_log* logger) {
         config_destroy(config_file);
         return NULL;
     }
-
+    
     // Leer nivel de log
     if (config_has_property(config_file, "LOG_LEVEL")) {
         char* log_level_temp = config_get_string_value(config_file, "LOG_LEVEL");

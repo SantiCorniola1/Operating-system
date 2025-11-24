@@ -41,10 +41,10 @@ void master_process_connections(void *args)
         switch (op_code) // Procesa las conexiones entrantes
         {
         case HANDSHAKEQC:
-            log_info(logger, "## Se conecta un Query Control");
+            log_debug(logger, "## Se conecta un Query Control");
             if (master_handle_query_control_handshake(logger, socket_conexion) == 0)
             {
-                log_info(logger, "Handshake con Query Control completado exitosamente");
+                log_debug(logger, "Handshake con Query Control completado exitosamente");
             }
             else
             {
@@ -53,10 +53,10 @@ void master_process_connections(void *args)
             break;
 
         case HANDSHAKEWORKER:
-            log_info(logger, "## Se conecta un Worker");
+            log_debug(logger, "## Se conecta un Worker");
             if (master_handle_worker_handshake(logger, socket_conexion) == 0)
             {
-                log_info(logger, "Handshake con Worker completado exitosamente");
+                log_debug(logger, "Handshake con Worker completado exitosamente");
             }
             else
             {
@@ -77,9 +77,9 @@ void master_process_connections(void *args)
                 break;
             }
             socket = find_query_by_pid(pid)->query_socket;
-            send_exit_notifications("END COMAND", socket, logger);
+            send_exit_notifications("END COMAND", socket, logger);  
             disconect_query_control(socket,socket_conexion, logger);
-            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <####> en el Worker <####>");//TODO checkear si esto anda bien
+            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id);
             break;
         case TAG_INEXISTENTE:
             log_debug(logger, "## Mensaje de TAG INEXISTENTE recibido");
@@ -89,7 +89,8 @@ void master_process_connections(void *args)
             }
             socket = find_query_by_pid(pid)->query_socket;
             send_exit_notifications("TAG INEXISTENTE", socket, logger);
-            disconect_query_control(socket,socket_conexion, logger);  
+            disconect_query_control(socket,socket_conexion, logger); 
+            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id); 
             break;
         case TAG_PREEXISTENTE:
             log_debug(logger, "## Mensaje de TAG PREEXISTENTE recibido");
@@ -99,7 +100,8 @@ void master_process_connections(void *args)
             }
             socket = find_query_by_pid(pid)->query_socket;
             send_exit_notifications("TAG PREEXISTENTE", socket, logger);
-            disconect_query_control(socket,socket_conexion, logger);  
+            disconect_query_control(socket,socket_conexion, logger); 
+            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id); 
             break;
         case ESPACIO_INSUFICIENTE:
             log_debug(logger, "## Mensaje de ESPACIO INSUFICIENTE recibido");
@@ -110,6 +112,7 @@ void master_process_connections(void *args)
             socket = find_query_by_pid(pid)->query_socket;
             send_exit_notifications("ESPACIO INSUFICIENTE", socket, logger);
             disconect_query_control(socket,socket_conexion, logger);  
+            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id);
             break;
         case ESCRITURA_NO_PERMITIDA:
             log_debug(logger, "## Mensaje de ESCRITURA NO PERMITIDA recibido");
@@ -120,6 +123,7 @@ void master_process_connections(void *args)
             socket = find_query_by_pid(pid)->query_socket;
             send_exit_notifications("ESCRITURA NO PERMITIDA", socket, logger);
             disconect_query_control(socket,socket_conexion, logger);  
+            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id);
             break;
         case LECTURA_O_ESCRITURA_FUERA_DE_LIMITE:
             log_debug(logger, "## Mensaje de LECTURA O ESCRITURA FUERA DE LIMITE recibido");
@@ -130,6 +134,7 @@ void master_process_connections(void *args)
             socket = find_query_by_pid(pid)->query_socket;
             send_exit_notifications("LECTURA O ESCRITURA FUERA DE LIMITE", socket, logger);
             disconect_query_control(socket,socket_conexion, logger);   
+            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id);
             break;
         case DESALOJO:
             log_debug(logger, "## Mensaje de DESALOJO recibido");
@@ -216,12 +221,14 @@ if (recv(socket_conexion, &prioridad, sizeof(int), MSG_WAITALL) <= 0) {
     return -1;
 }
 
-log_debug(logger, "Handshake Query Control - query_size: %i, query_name: %s, prioridad: %i", 
-         query_size, query_name, prioridad);
+
 
 querys_conectadas_t* new_query = add_to_query_control_connected_list(socket_conexion, prioridad, query_name);
 printf("New Query added with PID %d\n", new_query->pid);
 add_to_READY_list(new_query, logger);
+post_sem_aging();
+log_info(logger, "Conexión de Query Control: “## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%i> - Id asignado: <%i>. Nivel multiprocesamiento <%i>”", //TODO completar
+         query_name, prioridad,new_query->pid,count_query_control_connected_list());
 print_query_control_connected_list(logger);
 
 
@@ -248,12 +255,11 @@ int master_handle_worker_handshake(t_log *logger, int socket_conexion)
 }
     log_debug(logger, "Handshake Worker - worker_id: %i", worker_id);
 
-    // TODO: Implementar lógica específica del handshake con Worker
+    
     add_to_workers_list(socket_conexion, worker_id);
     print_workers_list(logger);
-    printf("Cantidad de Workers conectados: %d\n", count_workers());
-    // - Enviar confirmación al Worker
-    // - Iniciar planificación si hay queries pendientes
+    log_info(logger, "Conexión de Worker: “## Se conecta el Worker <%i> - Cantidad total de Workers: <%i>”", worker_id,count_workers());
+   
 
     log_debug(logger, "Handshake con Worker completado");
     return 0;
@@ -264,7 +270,7 @@ void handle_disconnection(int socket_conexion, t_log* logger) {
     // Primero, verificar si es un Worker
     workers_conectados_t* worker = find_worker_by_socket(socket_conexion);
     if (worker != NULL) {
-        log_info(logger, "Desconexión de Worker ID %d en socket %d", worker->id, socket_conexion);
+        log_debug(logger, "Desconexión de Worker ID %d en socket %d", worker->id, socket_conexion);
         querys_conectadas_t* query = worker->assigned_query != -1 ? find_query_by_pid(worker->assigned_query) : NULL;
         if (query != NULL) {
             // La query estaba en ejecución, moverla a EXIT
@@ -273,11 +279,13 @@ void handle_disconnection(int socket_conexion, t_log* logger) {
             int socket_proceso = query->query_socket;
             send_exit_notifications("DESCONEXION DE WORKER", socket_proceso, logger);
             disconect_query_control(socket_proceso,socket_conexion, logger); 
-            log_info(logger, "Desalojo de Query en Worker: “## Se desaloja la Query <%i> (%i) del Worker <%i> - Motivo: <DESCONEXION >", query->pid,query->prioridad,worker->id);
+            log_info(logger, "Desalojo de Query en Worker: “## Se desaloja la Query <%i> (%i) del Worker <%i> - Motivo: <DESCONEXION>", query->pid,query->prioridad,worker->id);
         }
         
         
         remove_worker_by_socket(socket_conexion);
+        log_info(logger,"Desconexión de Worker: “## Se desconecta el Worker <%i> - Se finaliza la Query <%i> - Cantidad total de Workers: <%i> ”",
+                 worker->id, worker->assigned_query, count_workers());
         print_workers_list(logger);
         return;
     }
@@ -315,7 +323,7 @@ void send_exit_notifications(char* mensaje,int socket ,t_log* logger) {
 void disconect_query_control(int socket_query,int socket_worker, t_log* logger) {
     querys_conectadas_t* query = find_query_by_socket(socket_query);
     if (query != NULL) {
-        log_info(logger, "Desconexión de Query Control PID %d en socket %d", query->pid, socket_query);
+        log_info(logger,"Desconexión de Query Control: “## Se desconecta un Query Control. Se finaliza la Query <%i> con prioridad <%i>. Nivel multiprocesamiento <%i>”",query->pid,query->prioridad,count_query_control_connected_list());//todo completar esto
         if(is_query_in_ready_list(query->pid)){
             remove_from_READY_list_by_pid(query->pid, logger);
             add_to_exit_queue(query, logger);

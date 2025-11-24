@@ -1,11 +1,19 @@
 
 #include "../Include/aging.h"
 
+static sem_t sem_aging;
+
+
 void* aging_loop(void* arg) {
 
     t_log* logger = ((aging_args_t*)arg)->logger;
     t_master_config* cfg = ((aging_args_t*)arg)->master_config;
     bool* running = ((aging_args_t*)arg)->running_flag;
+
+    if (sem_init(&sem_aging, 0, 0) != 0) {
+        log_error(logger, "Error inicializando semáforo de desalojo");
+        exit(EXIT_FAILURE);
+    }
 
     if (cfg == NULL) {
         log_error(logger, "Aging thread: configuración NULL. Terminando hilo de aging.");
@@ -19,9 +27,11 @@ void* aging_loop(void* arg) {
         return NULL;
     }
 
-    log_info(logger, "Aging thread iniciado con intervalo %d ms", aging_ms);
 
-    //esperar a que entre un proceso a ready
+
+    log_debug(logger, "Aging thread iniciado con intervalo %d ms", aging_ms);
+
+    sem_wait(&sem_aging);
 
     while (*running) {
         // Dormir por el intervalo de aging (ms)
@@ -38,8 +48,12 @@ void* aging_loop(void* arg) {
         sem_post(&planificador_sem);
     }
 
-    log_info(logger, "Aging thread finalizado");
+    log_debug(logger, "Aging thread finalizado");
     return NULL;
+}
+
+void post_sem_aging() {
+    sem_post(&sem_aging);
 }
 
 void calculate_new_priority(querys_conectadas_t* pcb, struct timespec actual_time, int aging_time_ms, t_log* logger) {
@@ -65,13 +79,10 @@ void calculate_new_priority(querys_conectadas_t* pcb, struct timespec actual_tim
         if (pcb->prioridad < 0)
             pcb->prioridad = 0;
 
-        log_debug(logger,
-            "Aging aplicado a PID %d: Prioridad %d -> %d (tiempo en READY: %.2f ms, cada %d ms)",
-            pcb->pid,
-            old_priority,
-            pcb->prioridad,
-            diff_ms,
-            aging_time_ms
-        );
+        if(old_priority != pcb->prioridad){
+        log_info(logger, "Cambio de prioridad de Query: “##<%i> Cambio de prioridad: <%i> - <%i>”", 
+                 pcb->pid, old_priority, pcb->prioridad);
+        }        
+
     }
 }

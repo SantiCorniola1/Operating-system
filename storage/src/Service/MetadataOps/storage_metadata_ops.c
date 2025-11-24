@@ -340,7 +340,7 @@ bool agregar_bloques_file(char *punto_montaje, char *nombre_file, char *nombre_t
     {
         int bloque_logico = bloques_actual + i;
 
-        if (!crear_hard_link_bloque(punto_montaje, nombre_file, nombre_tag, bloque_logico, bloque_fisico_inicial, logger))
+        if (!crear_hard_link_bloque(punto_montaje, nombre_file, nombre_tag, bloque_logico, bloque_fisico_inicial, logger, query_id))
         {
             return false;
         }

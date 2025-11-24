@@ -78,10 +78,13 @@ bool crear_superblock(char *punto_montaje, t_log *logger)
     FILE *fileSuperBlock = fopen(superblock_path, "r");
     if (fileSuperBlock != NULL)
     {
+        log_info(logger, "Superblock encontrado en %s, se utilizará el existente.", superblock_path);
         fclose(fileSuperBlock);
         free(superblock_path);
         return true;
     }
+
+    log_info(logger, "Superblock no encontrado en %s, creando uno nuevo por defecto.", superblock_path);
 
     // no existe entonces se crea
     fileSuperBlock = fopen(superblock_path, "w");
@@ -353,19 +356,39 @@ bool limpiar_filesystem(char *punto_montaje, t_log *logger)
 {
     log_warning(logger, "Limpiando filesystem existente en: %s", punto_montaje);
 
-    // Eliminar recursivamente todo el contenido
-    char *command = string_from_format("rm -rf %s/*", punto_montaje);
-    int result = system(command);
-
-    free(command);
-
-    if (result != 0)
+    // Verificar si el directorio existe
+    struct stat st = {0};
+    if (stat(punto_montaje, &st) == -1)
     {
-        log_error(logger, "Error al limpiar filesystem");
-        return false;
+        return true; // No hay nada que limpiar
     }
 
-    log_info(logger, "Filesystem limpiado exitosamente");
+    // Eliminar archivos específicos y directorios
+    char *bitmap_path = string_from_format("%s/%s", punto_montaje, BITMAP_FILE);
+    char *rm_bitmap = string_from_format("rm -f %s", bitmap_path);
+    system(rm_bitmap);
+    free(rm_bitmap);
+    free(bitmap_path);
+
+    char *hash_index_path = string_from_format("%s/%s", punto_montaje, BLOCKS_HASH_INDEX_FILE);
+    char *rm_hash = string_from_format("rm -f %s", hash_index_path);
+    system(rm_hash);
+    free(rm_hash);
+    free(hash_index_path);
+
+    char *physical_blocks_path = string_from_format("%s/%s", punto_montaje, PHYSICAL_BLOCKS_DIR);
+    char *rm_physical = string_from_format("rm -rf %s", physical_blocks_path);
+    system(rm_physical);
+    free(rm_physical);
+    free(physical_blocks_path);
+
+    char *files_path = string_from_format("%s/%s", punto_montaje, FILES_DIR);
+    char *rm_files = string_from_format("rm -rf %s", files_path);
+    system(rm_files);
+    free(rm_files);
+    free(files_path);
+
+    log_info(logger, "Filesystem limpiado exitosamente (se conservó superblock.config si existía);");
     return true;
 }
 

@@ -18,7 +18,7 @@ int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_lo
 int inst_commit(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
 int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
 int inst_end(t_instruction* instruction, t_worker_connections* connections, t_log* logger);
-
+int recieve_response_from_storage(t_worker_connections* connections, t_log* logger);
 
 
 

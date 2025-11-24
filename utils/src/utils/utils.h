@@ -52,6 +52,7 @@ typedef enum
     ESCRITURA_NO_PERMITIDA=55,
     LECTURA_O_ESCRITURA_FUERA_DE_LIMITE=56,
     DISC=57,
+    OPERACION_OK=58,
 
     // A definir
     OP_READ_BLOCK = 80,

@@ -32,8 +32,8 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Iniciando Query Control");
-    log_info(logger, "Query: %s, Prioridad: %d", query_name, prioridad);
+    log_debug(logger, "Iniciando Query Control");
+    log_debug(logger, "Query: %s, Prioridad: %d", query_name, prioridad);
 
     // Cargar configuración
     t_query_control_config* config = leer_config_query_control(config_path, logger);
@@ -68,12 +68,12 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Query enviada exitosamente, esperando respuestas del Master...");
+    log_debug(logger, "Query enviada exitosamente, esperando respuestas del Master...");
 
     // Esperar mensajes del Master
     query_control_wait_for_messages(connection);
 
-    log_info(logger, "Query Control finalizando");
+    log_debug(logger, "Query Control finalizando");
 
     // Limpiar recursos
     query_control_close_connection(connection);
