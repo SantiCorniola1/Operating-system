@@ -16,6 +16,8 @@ typedef struct {
     char* log_level;
 } t_storage_config;
 
+extern t_storage_config* config;
+
 /**
  * @brief Lee la configuración del storage desde el archivo de configuración
  * @param config_path Ruta al archivo de configuración
@@ -29,5 +31,13 @@ t_storage_config* leer_config_storage(char* config_path, t_log* logger);
  * @param config Estructura de configuración a liberar
  */
 void destruir_config_storage(t_storage_config* config);
+
+// ------ Getters ------
+char* get_puerto_escucha();
+bool get_fresh_start();
+char* get_punto_montaje();
+int get_retardo_operacion();
+int get_retardo_acceso_bloque();
+char* get_log_level();
 
 #endif

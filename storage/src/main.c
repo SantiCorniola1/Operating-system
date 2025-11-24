@@ -28,13 +28,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // Crear superblock con valores por defecto (o verifica que existe)
-    if (!crear_superblock(config->punto_montaje, config))
-    {
-        log_error(logger, "Error al crear superblock");
-        return false;
-    }
-
     // Inicializar filesystem según FRESH_START
     if (!inicializar_filesystem(config, logger))
     {

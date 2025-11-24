@@ -1,5 +1,7 @@
 #include "../Include/storage_config.h"
 
+t_storage_config* config;
+
 t_storage_config* leer_config_storage(char* config_path, t_log* logger) {
     t_config* config_file = config_create(config_path);
 
@@ -8,7 +10,7 @@ t_storage_config* leer_config_storage(char* config_path, t_log* logger) {
         return NULL;
     }
 
-    t_storage_config* config = malloc(sizeof(t_storage_config));
+    config = malloc(sizeof(t_storage_config));
     if (config == NULL) {
         log_error(logger, "Error al asignar memoria para la configuración");
         config_destroy(config_file);
@@ -125,4 +127,29 @@ void destruir_config_storage(t_storage_config* config) {
         }
         free(config);
     }
+}
+
+char* get_puerto_escucha()
+{
+    return config->puerto_escucha;
+}
+
+bool get_fresh_start() {
+    return config->fresh_start;
+}
+
+char* get_punto_montaje() {
+    return config->punto_montaje;
+}
+
+int get_retardo_operacion() {
+    return config->retardo_operacion;
+}
+
+int get_retardo_acceso_bloque() {
+    return config->retardo_acceso_bloque;
+}
+
+char* get_log_level() {
+    return config->log_level;
 }

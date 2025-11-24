@@ -3,19 +3,14 @@
 
 #include "../../../../utils/src/utils/utils.h"
 #include "utils/Server/Include/server_connection.h"
+#include "Include/storage_operation_handlers.h"
 #include <commons/log.h>
 #include <pthread.h>
-
-// Estructura para mantener información del worker conectado
-typedef struct {
-  int worker_id;
-  int socket_conexion;
-  t_log *logger;
-} t_worker_info;
 
 /**
  * @brief Procesa las conexiones entrantes de workers
  * @param args Argumentos de la conexión (t_conexion_args*)
+#sainclude "storage_operation_handlers.h"
  * @return void
  */
 void storage_process_connections(void *args);
@@ -34,8 +29,7 @@ int storage_handle_worker_handshake(t_log *logger, int socket_conexion);
  * @param op_code Código de operación recibido
  * @return int 0 si es exitoso, -1 en caso de error
  */
-int storage_handle_filesystem_operation(t_worker_info *worker_info,
-                                        op_code_t op_code);
+int storage_handle_filesystem_operation(t_worker_info *worker_info, op_code_t op_code);
 
 /**
  * @brief Maneja la desconexión de un worker
@@ -43,7 +37,6 @@ int storage_handle_filesystem_operation(t_worker_info *worker_info,
  * @param worker_id ID del worker que se desconecta
  * @param socket_conexion Socket de la conexión
  */
-void storage_handle_worker_disconnect(t_log *logger, int worker_id,
-                                      int socket_conexion);
+void storage_handle_worker_disconnect(t_log *logger, int worker_id, int socket_conexion);
 
 #endif /* STORAGE_CONNECTION_HANDLER_H_ */
