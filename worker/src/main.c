@@ -10,6 +10,7 @@
 #include "Include/clear_structs.h"
 
 op_code_t desalojo_code = DESALOJO;
+op_code_t ack_code = DISCONNECT_ACK;
 
 int main(int argc, char* argv[]) {
     // Validar argumentos según consigna: ./bin/worker [archivo_config] [ID Worker]
@@ -118,8 +119,18 @@ int main(int argc, char* argv[]) {
                 break;
             }
             query_request->pc++;
-            if(get_query_exit_status() || get_desalojo_status()) {
-                if(!get_query_exit_status())
+            if(get_query_exit_status() || get_desalojo_status() || get_query_control_disconnected_status()) {
+                if (!get_query_control_disconnected_status()) {
+                    log_warning(logger, "Worker %d: Query Control desconectado durante la ejecución de la query %s", worker_id, query_request->query_name);
+                    if (send(connections->socket_master, &ack_code, sizeof(op_code_t), 0) == EXIT_FAILURE) {
+                        log_error(logger, "Worker: Error al enviar ACK de desconexión al Master");
+                        set_connections_status(0);
+                        break;
+                    }
+                    set_query_control_disconnected_status(0);
+                    break;
+                } 
+                else if(get_desalojo_status())
                 {
                     if(send(connections->socket_master, &desalojo_code, sizeof(op_code_t), 0) == -1) {
                         log_error(logger, "Worker %d: Error al notificar al Master sobre cierre de conexión", worker_id);

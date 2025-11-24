@@ -14,6 +14,7 @@
 #include "../Include/master_config.h"
 #include <commons/collections/queue.h>
 #include <commons/collections/list.h>
+#include "../Include/aging.h"
 
 // Estructura para los argumentos del planificador
 typedef struct {

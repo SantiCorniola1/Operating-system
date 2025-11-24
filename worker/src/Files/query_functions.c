@@ -143,6 +143,8 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
 
 int inst_write(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // WRITE <FILE> <TAG> <BASE> <CONTENIDO>
+    sleep(5);
+    log_debug(logger, "Ejecutando función inst_write");
     return EXIT_SUCCESS;
     uint32_t base = (uint32_t)atoi(instruction->param3);
     char* contenido = malloc(strlen(instruction->param4) + 1);
