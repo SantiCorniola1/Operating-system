@@ -355,11 +355,7 @@ int serialize_truncate_instruction(int storage_socket, char *file_name, char *fi
 
 int serialize_tag_instruction(int storage_socket, char *file_name, char *file_tag, char *new_file_name, char *new_file_tag)
 {
-    new_file_name = strtok(new_file_name, ":");
-    new_file_tag = strtok(NULL , ":");
 
-    printf("Nuevo nombre de archivo: %s\n", new_file_name);
-    printf("Nuevo tag de archivo: %s\n", new_file_tag);
 
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete)

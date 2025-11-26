@@ -44,9 +44,9 @@ int parse_file(t_query_request* query_request, t_list* query_instructions) {
 
         // IMPORTANTE: duplicar cada token (strdup) para que no apunte a 'line'
         char* p1 = strtok(NULL, " :");
-        char* p2 = strtok(NULL, " ");
-        char* p3 = strtok(NULL, " ");
-        char* p4 = strtok(NULL, " ");
+        char* p2 = strtok(NULL, " :");
+        char* p3 = strtok(NULL, " :");
+        char* p4 = strtok(NULL, " :");
 
         instruction->param1 = p1 ? strdup(p1) : NULL;
         instruction->param2 = p2 ? strdup(p2) : NULL;
