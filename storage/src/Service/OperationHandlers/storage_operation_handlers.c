@@ -399,13 +399,26 @@ void handle_read_file(t_worker_info *worker_info, t_log *logger)
 
         if (bytes_read < block_size)
         {
+            log_warning(logger, "Lectura incompleta bloque %d: leídos %zu de %zu bytes. Rellenando con ceros.", bloque_fisico, bytes_read, block_size);
             memset((char *)block_content + bytes_read, 0, block_size - bytes_read);
         }
+
+        log_info(logger, "DEBUG READ: Bloque=%d Path='%s' BytesLeidos=%zu", bloque_fisico, physical_block_path, bytes_read);
+        
+        // Imprimir primeros 50 bytes en Hex para verificar contenido real
+        char hex_preview[151] = {0}; // 50 bytes * 3 chars + 1
+        for(size_t i=0; i < bytes_read && i < 50; i++) {
+            sprintf(hex_preview + (i*3), "%02X ", ((unsigned char*)block_content)[i]);
+        }
+        log_info(logger, "DEBUG CONTENT (Hex): %s", hex_preview);
+        log_info(logger, "DEBUG CONTENT (String): %.*s", (int)bytes_read, (char *)block_content);
+
         op_code = OPERACION_OK;
         if(send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
             log_error(logger, "No se pudo enviar resultado de READ al worker %d", worker_info->worker_id); 
             goto cleanup;
         }
+
         if (send_all(worker_info->socket_conexion, block_content, block_size) == 0)
         {
             data_sent = true;

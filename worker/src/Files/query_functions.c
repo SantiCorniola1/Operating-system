@@ -3,7 +3,7 @@
 
 
 
-int process_instruction(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
+int process_instruction(t_instruction* instruction, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
 
     switch (instruction->instruction) {
         case READ:
@@ -49,7 +49,7 @@ int process_instruction(t_instruction* instruction, t_worker_connections* connec
             break;
 
         case END:
-            if (inst_end(instruction, connections, logger) != EXIT_SUCCESS) {
+            if (inst_end(instruction, connections, query_id, logger) != EXIT_SUCCESS) {
                 return EXIT_FAILURE;
             }
             break;
@@ -62,7 +62,7 @@ int process_instruction(t_instruction* instruction, t_worker_connections* connec
 }
 
 
-int inst_read(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
+int inst_read(t_instruction* instruction, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
 
     uint32_t base = (uint32_t)atoi(instruction->param3);
     uint32_t size = (uint32_t)atoi(instruction->param4);
@@ -91,7 +91,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
 
         // log acceso físico (opcional/DEBUG) y avance
         log_info(logger, "Query %d: Acción: LEER - Dirección Física: frame=%d+%u - Valor: <bin:%u bytes>",
-                 connections->worker_id, pe->frame, s->in_page_offset, s->length_in_this_page); // :contentReference[oaicite:13]{index=13}
+                 query_id, pe->frame, s->in_page_offset, s->length_in_this_page); // :contentReference[oaicite:13]{index=13}
 
         written += s->length_in_this_page;
     }
@@ -121,7 +121,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, t_l
     return EXIT_SUCCESS;
 }
 
-int inst_write(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
+int inst_write(t_instruction* instruction, t_worker_connections* connections, uint32_t quey_id, t_log* logger) {
     // WRITE <FILE> <TAG> <BASE> <CONTENIDO>
     log_debug(logger, "Ejecutando función inst_write");
     uint32_t base = (uint32_t)atoi(instruction->param3);
@@ -155,7 +155,7 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, t_
 
     // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
     log_info(logger, "## Query %d: Acción: ESCRIBIR - Dirección Física: %s - Valor: %s",
-             connections->worker_id, instruction->param3, instruction->param4); 
+             quey_id, instruction->param3, instruction->param4); 
 
     for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
     list_destroy(parts);
@@ -252,14 +252,15 @@ int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_
     }
     return EXIT_SUCCESS;
 }
-int inst_end(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
+int inst_end(t_instruction* instruction, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
     // Implementación específica para END
     op_code_t end_code = END_COMAND;
     set_query_exit_status(1); // Indicar que la query debe finalizar
     if(send(connections->socket_master, &end_code, sizeof(op_code_t), 0) == -1) {
-        log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", connections->worker_id);
+        log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", query_id);
         return EXIT_FAILURE;
     }
+    serialize_query(connections->socket_master, query_id, 0);
     return EXIT_SUCCESS;
 }
 

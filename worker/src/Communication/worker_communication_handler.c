@@ -39,7 +39,8 @@ int worker_wait_for_master_requests(t_worker_request* worker_request)
                 break;
             case DISCONNECT:
                 log_warning(logger, "Worker: Solicitud de desconexión recibida del Master");
-                // Enviar ACK de desconexión al Master
+                
+                
                 set_query_control_disconnected_status(1);
                 
                 break;

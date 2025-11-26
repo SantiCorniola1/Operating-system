@@ -83,7 +83,7 @@ void destroy_state_queues_and_mutexes(t_log *logger)
 
 void add_to_exit_queue(querys_conectadas_t *pcb, t_log *logger)
 {
-
+    pcb->socket_worker_asociado = -1; // Desasociar del worker
     pthread_mutex_lock(&mutex_exit);
     queue_push(EXIT_queue, pcb);
     pthread_mutex_unlock(&mutex_exit);
@@ -94,6 +94,7 @@ void add_to_exit_queue(querys_conectadas_t *pcb, t_log *logger)
 
 void add_to_READY_list(querys_conectadas_t *pcb,t_log *logger)
 {
+    pcb->socket_worker_asociado = -1;
     pthread_mutex_lock(&mutex_ready);
     list_add(READY_list, pcb);
     clock_gettime(CLOCK_MONOTONIC, &pcb->ready_last_ts);
@@ -105,6 +106,7 @@ void add_to_READY_list(querys_conectadas_t *pcb,t_log *logger)
 
 void add_to_READY_list_without_post(querys_conectadas_t *pcb,t_log *logger)
 {
+    pcb->socket_worker_asociado = -1;
     pthread_mutex_lock(&mutex_ready);
     list_add(READY_list, pcb);
     pthread_mutex_unlock(&mutex_ready);

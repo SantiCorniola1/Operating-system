@@ -116,7 +116,7 @@ int main(int argc, char* argv[]) {
             }
             // Log Obligatorio "Fetch Instrucción: “## Query <QUERY_ID>: FETCH - Program Counter: <PROGRAM_COUNTER> - <INSTRUCCIÓN>”."
             log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query_request->query_id, query_request->pc, get_instruction_string(instruction->instruction));
-            if(process_instruction(instruction, connections, logger) != 0) {
+            if(process_instruction(instruction, connections, query_request->query_id, logger) != 0) {
                 log_error(logger, "Error al procesar instrucción en Worker %d", worker_id);
                 break;
             }
@@ -132,6 +132,7 @@ int main(int argc, char* argv[]) {
                         set_connections_status(0);
                         break;
                     }
+                    
                     set_query_control_disconnected_status(0);
                     break;
                 } 
