@@ -126,13 +126,6 @@ int main(int argc, char* argv[]) {
             query_request->pc++;
             if(get_query_exit_status() || get_desalojo_status() || get_query_control_disconnected_status()) {
 
-                // Hacemos FLUSH y borramos la memoria
-                if (mm_flush_all(connections, logger) != EXIT_SUCCESS) {
-                    log_error(logger, "Error al hacer FLUSH antes de devolver la query al Master");
-                    return EXIT_FAILURE;
-                }
-                mm_memory_reset_space(query_request->query_id, logger);
-
                 if (get_query_control_disconnected_status()) {
                     log_warning(logger, "Worker %d: Query Control desconectado durante la ejecución de la query %s", worker_id, query_request->query_name);
                     if (send(connections->socket_master, &ack_code, sizeof(op_code_t), 0) == EXIT_FAILURE) {
@@ -152,6 +145,11 @@ int main(int argc, char* argv[]) {
                         set_connections_status(0);
                         break;
                     }
+                                    // Hacemos FLUSH y borramos la memoria
+                    if (mm_flush_all(connections, logger) != EXIT_SUCCESS) {
+                        log_error(logger, "Error al hacer FLUSH antes de devolver la query al Master");
+                        return EXIT_FAILURE;
+                    }
                     // Log Obligatorio: Desalojo de Query: “## Query <QUERY_ID>: Desalojada por pedido del Master”
                     log_info(logger, "## Query %d: Desalojada por pedido del Master", query_request->query_id);
                     set_desalojo_status(0);
@@ -161,6 +159,7 @@ int main(int argc, char* argv[]) {
                     log_error(logger, "Error al serializar query para el Master en Worker %d", worker_id);
                     set_connections_status(0);
                 }
+                mm_memory_reset_space(query_request->query_id, logger);
                 break;
             }
         }

@@ -62,7 +62,7 @@ void handle_create_file(t_worker_info *worker_info, t_log *logger)
     if (!crear_sub_file(config->punto_montaje, instr.file_name, instr.file_tag, logger))
     {
         log_error(logger, "Error creando File %s:%s", instr.file_name, instr.file_tag);
-        result = EXIT_FAILURE;
+        result = TAG_PREEXISTENTE;
     }
     else
     {

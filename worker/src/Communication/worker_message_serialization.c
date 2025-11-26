@@ -36,8 +36,9 @@ int deserialize_query(t_query_request* query_request, int socket_master)
     memcpy(&query_name_length, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
-    query_request->query_name = malloc(query_name_length);
+    query_request->query_name = malloc(query_name_length + 1);
     memcpy(query_request->query_name, paquete->buffer->stream + offset, query_name_length);
+    query_request->query_name[query_name_length] = '\0';
     offset += query_name_length;
 
     memcpy(&query_request->pc, paquete->buffer->stream + offset, sizeof(uint32_t));

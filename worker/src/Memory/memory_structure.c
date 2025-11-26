@@ -260,7 +260,7 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
         if (v->modified && writeback_result != EXIT_SUCCESS) return writeback_result;
 
         // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
-        log_info(logger, "Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
+        log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
                  query_id, v->frame, v->id.file, v->id.tag);
 
         // Log Obligatorio: “## Query <QUERY_ID>: Se reemplaza la página <File1:Tag1>/<NUM_PAG1> por la <File2:Tag2><NUM_PAG2>”
@@ -288,13 +288,8 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
     }
 
     int storage_response = recieve_response_from_storage(connections, logger);
-    if (storage_response == EXIT_FAILURE) {
-        log_error(logger, "Error al recibir respuesta del Storage tras READ_BLOCK");
-        return EXIT_FAILURE;
-    } else if (storage_response == 2) {
-        log_warning(logger, "Error controlado");
-        return EXIT_SUCCESS;
-    }
+    if (storage_response != EXIT_SUCCESS) return storage_response;
+    
 
     // Recibir el bloque (page_size bytes)
     if (recv_block_exact(connections->socket_storage, dest, memory_space->page_size) != EXIT_SUCCESS) {
@@ -308,7 +303,7 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
     e->last_use_ts = next_tick();
 
     // Log Obligatorio: “Query <QUERY_ID>: Se asigna el Marco: <NUMERO_MARCO> a la Página: <NUMERO_PAGINA> perteneciente al - File: <FILE> - Tag: <TAG>”
-    log_info(logger, "Query %d: Se asigna el Marco: %d a la Página: %u perteneciente al - File: %s - Tag: %s",
+    log_info(logger, "## Query %d: Se asigna el Marco: %d a la Página: %u perteneciente al - File: %s - Tag: %s",
              query_id, frame, e->id.page, e->id.file, e->id.tag);
 
     return EXIT_SUCCESS;
@@ -322,7 +317,6 @@ int mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page
     if (!page_table) page_table = list_create();
     page_entry_t* e = ensure_entry(file, tag, logical_page);
     if (!e->present) {
-        printf("Cargando página %s:%s page=%u\n", file, tag, logical_page);
         int load_result = load_from_storage(e, connections, query_id, logger);
         if (load_result != EXIT_SUCCESS) return load_result;
     }
@@ -382,14 +376,16 @@ void mm_memory_reset_space(uint32_t query_id, t_log* logger) {
     if (!page_table) return;
     for (int i = 0; i < list_size(page_table); ++i) {
         page_entry_t* e = list_get(page_table, i);
+        // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
+        log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
+                 query_id, e->frame, e->id.file, e->id.tag);
+                 
         e->frame = -1;
         e->present = false;
         e->modified = false;
         e->use = false;
         e->last_use_ts = 0;
-         // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
-        log_info(logger, "Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
-                 query_id, e->frame, e->id.file, e->id.tag);
+
     }
 }
 

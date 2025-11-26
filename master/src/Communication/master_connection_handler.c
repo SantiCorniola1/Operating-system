@@ -126,15 +126,15 @@ void master_process_connections(void *args)
             log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id);
             break;
         case LECTURA_O_ESCRITURA_FUERA_DE_LIMITE:
-            log_debug(logger, "## Mensaje de LECTURA O ESCRITURA FUERA DE LIMITE recibido");
+             log_debug(logger, "## Mensaje de LECTURA O ESCRITURA FUERA DE LIMITE recibido");
             if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {
                 log_error(logger, "Error al deserializar el mensaje de DESALOJO");
                 break;
             }
             socket = find_query_by_pid(pid)->query_socket;
             send_exit_notifications("LECTURA O ESCRITURA FUERA DE LIMITE", socket, logger);
-            disconect_query_control2(socket,socket_conexion, logger);   
-            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id);
+            disconect_query_control2(socket,socket_conexion, logger); 
+            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id); 
             break;
         case DESALOJO:
             log_debug(logger, "## Mensaje de DESALOJO recibido");
