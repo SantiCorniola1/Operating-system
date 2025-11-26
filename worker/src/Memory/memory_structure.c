@@ -247,7 +247,7 @@ static int writeback(page_entry_t* e, t_worker_connections* connections, t_log* 
 }
 
 // --- cargar página desde Storage a un marco ---
-static int load_from_storage(page_entry_t* e, t_worker_connections* connections, t_log* logger) {
+static int load_from_storage(page_entry_t* e, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
     int frame = reserve_frame();
     if (frame < 0) {
         // seleccionar víctima global
@@ -259,11 +259,22 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
 
         if (v->modified && writeback_result != EXIT_SUCCESS) return writeback_result;
 
+        // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
+        log_info(logger, "Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
+                 query_id, v->frame, v->id.file, v->id.tag);
+
+        // Log Obligatorio: “## Query <QUERY_ID>: Se reemplaza la página <File1:Tag1>/<NUM_PAG1> por la <File2:Tag2><NUM_PAG2>”
+        log_info(logger, "## Query %d: Se reemplaza la página %s:%s/%u por la %s:%s/%u",
+                 query_id,
+                 v->id.file, v->id.tag, v->id.page,
+                 e->id.file, e->id.tag, e->id.page);
         frame = v->frame;
+
         v->frame = -1;
         v->present = false;
         v->use = false;
         v->last_use_ts = 0;
+        
     }
 
     // pedir bloque lógico al Storage
@@ -296,19 +307,23 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
     e->modified = false;
     e->last_use_ts = next_tick();
 
+    // Log Obligatorio: “Query <QUERY_ID>: Se asigna el Marco: <NUMERO_MARCO> a la Página: <NUMERO_PAGINA> perteneciente al - File: <FILE> - Tag: <TAG>”
+    log_info(logger, "Query %d: Se asigna el Marco: %d a la Página: %u perteneciente al - File: %s - Tag: %s",
+             query_id, frame, e->id.page, e->id.file, e->id.tag);
+
     return EXIT_SUCCESS;
 }
 
 void mm_set_algorithm_clockm(bool enabled) { use_clockm = enabled; }
 
-int mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page, page_entry_t** output,
+int mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page, page_entry_t** output, uint32_t query_id,
                                   t_worker_connections* connections, t_log* logger)
 {
     if (!page_table) page_table = list_create();
     page_entry_t* e = ensure_entry(file, tag, logical_page);
     if (!e->present) {
         printf("Cargando página %s:%s page=%u\n", file, tag, logical_page);
-        int load_result = load_from_storage(e, connections, logger);
+        int load_result = load_from_storage(e, connections, query_id, logger);
         if (load_result != EXIT_SUCCESS) return load_result;
     }
     e->use = true;
@@ -354,6 +369,28 @@ void mm_remove_all(void) {
     }
     list_destroy(page_table);
     page_table = NULL;
+}
+
+void mm_memory_reset_space(uint32_t query_id, t_log* logger) {
+    if (!memory_space) return;
+
+    pthread_mutex_lock(&memory_space->memory_mutex);
+    memset(memory_space->memory_space, 0, memory_space->total_size);
+    memset(memory_space->frame_bitmap, 0, memory_space->frame_count * sizeof(bool));
+    pthread_mutex_unlock(&memory_space->memory_mutex);
+
+    if (!page_table) return;
+    for (int i = 0; i < list_size(page_table); ++i) {
+        page_entry_t* e = list_get(page_table, i);
+        e->frame = -1;
+        e->present = false;
+        e->modified = false;
+        e->use = false;
+        e->last_use_ts = 0;
+         // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
+        log_info(logger, "Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
+                 query_id, e->frame, e->id.file, e->id.tag);
+    }
 }
 
 // --- slicing por páginas ---

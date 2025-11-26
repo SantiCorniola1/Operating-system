@@ -131,7 +131,7 @@ int main(int argc, char* argv[]) {
                     log_error(logger, "Error al hacer FLUSH antes de devolver la query al Master");
                     return EXIT_FAILURE;
                 }
-                mm_remove_all();
+                mm_memory_reset_space(query_request->query_id, logger);
 
                 if (get_query_control_disconnected_status()) {
                     log_warning(logger, "Worker %d: Query Control desconectado durante la ejecución de la query %s", worker_id, query_request->query_name);

@@ -75,7 +75,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
         page_entry_t* pe = NULL; 
-        int mm_load_result = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, &pe, connections, logger);
+        int mm_load_result = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, &pe, query_id, connections, logger);
         if (mm_load_result != EXIT_SUCCESS) 
         {
             if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
@@ -132,7 +132,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
     return EXIT_SUCCESS;
 }
 
-int inst_write(t_instruction* instruction, t_worker_connections* connections, uint32_t quey_id, t_log* logger) {
+int inst_write(t_instruction* instruction, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
     // WRITE <FILE> <TAG> <BASE> <CONTENIDO>
     log_debug(logger, "Ejecutando función inst_write");
     uint32_t base = (uint32_t)atoi(instruction->param3);
@@ -146,7 +146,7 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, ui
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
         page_entry_t* pe = NULL; 
-        int mm_load_result = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, &pe, connections, logger);
+        int mm_load_result = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, &pe, query_id, connections, logger);
         if (mm_load_result != EXIT_SUCCESS) 
         {
             if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
@@ -174,7 +174,7 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, ui
 
     // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
     log_info(logger, "## Query %d: Acción: ESCRIBIR - Dirección Física: %s - Valor: %s",
-             quey_id, instruction->param3, instruction->param4); 
+             query_id, instruction->param3, instruction->param4); 
 
     for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
     list_destroy(parts);
