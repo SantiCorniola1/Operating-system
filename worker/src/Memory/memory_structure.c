@@ -238,11 +238,8 @@ static int writeback(page_entry_t* e, t_worker_connections* connections, t_log* 
     }
 
     int storage_response = recieve_response_from_storage(connections, logger);
-    if (storage_response == EXIT_FAILURE) {
-        log_error(logger, "Error al recibir respuesta del Storage tras WRITE_BLOCK");
-        return EXIT_FAILURE;
-    } else if (storage_response == 2) {
-        return EXIT_SUCCESS;
+    if (storage_response != EXIT_SUCCESS) {
+        return storage_response;
     }
 
     e->modified = false;
@@ -258,10 +255,9 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
         if (victim_idx < 0) return EXIT_FAILURE;
         page_entry_t* v = list_get(page_table, victim_idx);
 
+        int writeback_result = writeback(v, connections, logger);
 
-        if (v->modified && writeback(v, connections, logger) != EXIT_SUCCESS) {
-            return EXIT_FAILURE;
-        }
+        if (v->modified && writeback_result != EXIT_SUCCESS) return writeback_result;
 
         frame = v->frame;
         v->frame = -1;
@@ -305,18 +301,20 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
 
 void mm_set_algorithm_clockm(bool enabled) { use_clockm = enabled; }
 
-page_entry_t* mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page,
+int mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page, page_entry_t** output,
                                   t_worker_connections* connections, t_log* logger)
 {
     if (!page_table) page_table = list_create();
     page_entry_t* e = ensure_entry(file, tag, logical_page);
     if (!e->present) {
         printf("Cargando página %s:%s page=%u\n", file, tag, logical_page);
-        if (load_from_storage(e, connections, logger) != EXIT_SUCCESS) return NULL;
+        int load_result = load_from_storage(e, connections, logger);
+        if (load_result != EXIT_SUCCESS) return load_result;
     }
     e->use = true;
     e->last_use_ts = next_tick(); //
-    return e;
+    *output = e;
+    return EXIT_SUCCESS;
 }
 
 int mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* connections, t_log* logger) {
@@ -324,11 +322,24 @@ int mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* c
     for (int i = 0; i < list_size(page_table); ++i) {
         page_entry_t* e = list_get(page_table, i);
         if (!strcmp(e->id.file, file) && !strcmp(e->id.tag, tag) && e->present && e->modified) {
-            if (writeback(e, connections, logger) != EXIT_SUCCESS) return EXIT_FAILURE;
+            int writeback_result = writeback(e, connections, logger);
+            if (writeback_result != EXIT_SUCCESS) return writeback_result;
         }
         else {
             log_debug(logger, "mm_flush_file_tag: página %s:%s page=%u no modificada o no presente, no se escribe",
                       e->id.file, e->id.tag, e->id.page);
+        }
+    }
+    return EXIT_SUCCESS;
+}
+
+int mm_flush_all(t_worker_connections* connections, t_log* logger) {
+    if (!page_table) return EXIT_SUCCESS;
+    for (int i = 0; i < list_size(page_table); ++i) {
+        page_entry_t* e = list_get(page_table, i);
+        if (e->present && e->modified) {
+            int writeback_result = writeback(e, connections, logger);
+            if (writeback_result != EXIT_SUCCESS) return writeback_result;
         }
     }
     return EXIT_SUCCESS;

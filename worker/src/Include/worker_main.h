@@ -57,4 +57,6 @@ typedef enum
 } inst_codes_t;
 
 
+#define EXIT_WITH_ERROR 2
+
 #endif /* WORKER_MAIN_H_ */

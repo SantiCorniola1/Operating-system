@@ -50,9 +50,10 @@ int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32
 
 // Capa de paginación a demanda
 void   mm_set_algorithm_clockm(bool enabled);
-page_entry_t* mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page,
+int    mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page, page_entry_t** output,
                                   t_worker_connections* connections, t_log* logger);
 int    mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* connections, t_log* logger);
+int   mm_flush_all(t_worker_connections* connections, t_log* logger);
 void   mm_remove_all(void); // útil en shutdown
 
 // Helpers de dirección lógica

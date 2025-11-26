@@ -7,49 +7,49 @@ int process_instruction(t_instruction* instruction, t_worker_connections* connec
 
     switch (instruction->instruction) {
         case READ:
-            if (inst_read(instruction, connections, query_id, logger) != EXIT_SUCCESS) {
+            if (inst_read(instruction, connections, query_id, logger) == EXIT_FAILURE) {
                 return EXIT_FAILURE;
             }
             
             break;
         case WRITE:
-            if (inst_write(instruction, connections, query_id, logger) != EXIT_SUCCESS) {
+            if (inst_write(instruction, connections, query_id, logger) == EXIT_FAILURE) {
                 return EXIT_FAILURE;
             }
             break;
         case TAG:
-            if (inst_tag(instruction, connections, logger) != EXIT_SUCCESS) {
+            if (inst_tag(instruction, connections, logger) == EXIT_FAILURE) {
                 return EXIT_FAILURE;
             }
             break;
         case COMMIT:
-            if (inst_commit(instruction, connections, logger) != EXIT_SUCCESS) {
+            if (inst_commit(instruction, connections, logger) == EXIT_FAILURE) {
                 return EXIT_FAILURE;
             }
             break;
         case FLUSH:
-            if (inst_flush(instruction, connections, logger) != EXIT_SUCCESS) {
+            if (inst_flush(instruction, connections, logger) == EXIT_FAILURE) {
                 return EXIT_FAILURE;
             }
             break;
         case DELETE:
-            if (inst_delete(instruction, connections, logger) != EXIT_SUCCESS) {
+            if (inst_delete(instruction, connections, logger) == EXIT_FAILURE) {
                 return EXIT_FAILURE;
             }
             break;
         case CREATE:
-            if (inst_create(instruction, connections, logger) != EXIT_SUCCESS) {
+            if (inst_create(instruction, connections, logger) == EXIT_FAILURE) {
                 return EXIT_FAILURE;
             }
             break;
         case TRUNCATE:
-            if (inst_truncate(instruction, connections, logger) != EXIT_SUCCESS) {
+            if (inst_truncate(instruction, connections, logger) == EXIT_FAILURE) {
                 return EXIT_FAILURE;
             }
             break;
 
         case END:
-            if (inst_end(instruction, connections, query_id, logger) != EXIT_SUCCESS) {
+            if (inst_end(instruction, connections, query_id, logger) == EXIT_FAILURE) {
                 return EXIT_FAILURE;
             }
             break;
@@ -68,12 +68,20 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
     uint32_t size = (uint32_t)atoi(instruction->param4);
 
     t_list* parts = split_in_pages(base, size);
-    void* out = malloc(size);
+    void* out = calloc(size + 1, 1);
     uint32_t written = 0;
+    
 
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
-        page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections, logger);
+        page_entry_t* pe = NULL; 
+        int mm_load_result = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, &pe, connections, logger);
+        if (mm_load_result != EXIT_SUCCESS) 
+        {
+            if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
+            if (out) free(out);
+            return mm_load_result; 
+        }
         if (!pe) 
         { 
             log_error(logger, "READ: no se pudo cargar pag %u", s->logical_page); 
@@ -102,6 +110,9 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
     strcat(tag_file, ":");
     strcat(tag_file, instruction->param2);
 
+    // Agrego caracter nulo al final
+    ((char*)out)[size] = '\0';
+
     // enviar al master
     if (serialize_read_to_master(connections->socket_master, out, tag_file) != EXIT_SUCCESS) {
         log_error(logger, "Error al enviar datos leídos al Master");
@@ -112,7 +123,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
     }
 
     // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
-    log_info(logger, "## Query %d: - Acción: LEER - Dirección Física: %s - Valor: %s", connections->worker_id, instruction->param3, out); // :contentReference[oaicite:14]{index=14}
+    log_info(logger, "## Query %d: - Acción: LEER - Dirección Física: %s - Valor: %s", connections->worker_id, instruction->param3, (char*)out); // :contentReference[oaicite:14]{index=14}
 
     // cleanup
     for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
@@ -134,7 +145,15 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, ui
 
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
-        page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections, logger);
+        page_entry_t* pe = NULL; 
+        int mm_load_result = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, &pe, connections, logger);
+        if (mm_load_result != EXIT_SUCCESS) 
+        {
+            if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
+            free(contenido);
+            return mm_load_result; 
+        }
+        
         if (!pe) 
         { 
             log_error(logger, "WRITE: no se pudo cargar pag %u", s->logical_page); 
@@ -224,10 +243,9 @@ int inst_tag(t_instruction* instruction, t_worker_connections* connections, t_lo
 }
 
 int inst_commit(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
-    
-    if (inst_flush(instruction, connections, logger) != EXIT_SUCCESS) {
-        log_error(logger, "Error al ejecutar FLUSH antes de COMMIT");
-        return EXIT_FAILURE;
+    int flush_result = inst_flush(instruction, connections, logger);
+    if (flush_result != EXIT_SUCCESS) {
+        return flush_result;
     }
 
     if (serialize_commit_instruction(connections->socket_storage, instruction->param1, instruction->param2) != EXIT_SUCCESS)
@@ -245,10 +263,9 @@ int inst_commit(t_instruction* instruction, t_worker_connections* connections, t
 }
 int inst_flush(t_instruction* instruction, t_worker_connections* connections, t_log* logger) {
     // FLUSH <FILE:TAG>
-
-    if (mm_flush_file_tag(instruction->param1, instruction->param2, connections, logger) != EXIT_SUCCESS) {
-        log_error(logger, "FLUSH: fallo al persistir %s:%s", instruction->param1, instruction->param2);
-        return EXIT_FAILURE;
+    int flush_result = mm_flush_file_tag(instruction->param1, instruction->param2, connections, logger);
+    if (flush_result != EXIT_SUCCESS) {
+        return flush_result;
     }
     return EXIT_SUCCESS;
 }
@@ -309,5 +326,5 @@ int recieve_response_from_storage(t_worker_connections* connections, t_log* logg
         return EXIT_FAILURE;
     }
     set_query_exit_status(1); // Terminar la ejecución de la query    
-    return 2;
+    return EXIT_WITH_ERROR;
 }
