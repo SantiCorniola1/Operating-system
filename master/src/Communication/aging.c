@@ -69,11 +69,11 @@ void calculate_new_priority(querys_conectadas_t* pcb, struct timespec actual_tim
     log_debug(logger, "Tiempo en READY para PID %d: %.2f ms", pcb->pid, diff_ms);
 
     if (diff_ms >= aging_time_ms) {
-        int increments = (int)(diff_ms / aging_time_ms);
+       
         int old_priority = pcb->prioridad;
 
         // Disminuir prioridad (aumentar "importancia")
-        pcb->prioridad -= increments;
+        pcb->prioridad -= 1;
 
         // Asegurar que no baje de 0
         if (pcb->prioridad < 0)

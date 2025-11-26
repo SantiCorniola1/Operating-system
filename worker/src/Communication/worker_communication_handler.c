@@ -35,6 +35,7 @@ int worker_wait_for_master_requests(t_worker_request* worker_request)
                 break;
             case DESALOJO:
                 log_warning(logger, "Worker: Solicitud de desalojo recibida del Master, PID: %d, PC: %d", worker_request->query_request->query_id, worker_request->query_request->pc);
+                // TODO -> Hacer flu
                 set_desalojo_status(1); // Indicar que la query debe finalizar
                 break;
             case DISCONNECT:

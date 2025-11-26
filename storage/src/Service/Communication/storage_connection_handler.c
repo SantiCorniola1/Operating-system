@@ -136,32 +136,39 @@ int storage_handle_filesystem_operation(t_worker_info *worker_info, op_code_t op
     switch (op_code)
     {
     case OP_CREATE:
+        log_debug(logger, "## Worker %d solicita CREAR archivo", worker_id);
         handle_create_file(worker_info, logger);
         break;
 
     case OP_TRUNCATE:
+    log_debug(logger, "## Worker %d solicita TRUNCAR archivo", worker_id);
         handle_truncate_file(worker_info, logger);
         break;
 
     case OP_WRITE:
     case OP_WRITE_BLOCK:
+        log_debug(logger, "## Worker %d solicita ESCRIBIR archivo", worker_id);
         handle_write_file(worker_info, logger);
         break;
 
     case OP_READ:
     case OP_READ_BLOCK:
+    log_debug(logger, "## Worker %d solicita LEER archivo", worker_id);
         handle_read_file(worker_info, logger);
         break;
 
     case OP_TAG:
+    log_debug(logger, "## Worker %d solicita TAG archivo", worker_id);
         handle_tag_file(worker_info, logger);
         break;
 
     case OP_COMMIT:
+    log_debug(logger, "## Worker %d solicita COMMIT archivo", worker_id);
         handle_commit_file(worker_info, logger);
         break;
 
     case OP_DELETE:
+    log_debug(logger, "## Worker %d solicita ELIMINAR archivo", worker_id);
         handle_delete_file(worker_info, logger);
         break;
 

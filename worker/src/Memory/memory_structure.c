@@ -285,6 +285,7 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
         log_error(logger, "Error al recibir respuesta del Storage tras READ_BLOCK");
         return EXIT_FAILURE;
     } else if (storage_response == 2) {
+        log_warning(logger, "Error controlado");
         return EXIT_SUCCESS;
     }
 
@@ -324,6 +325,10 @@ int mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* c
         page_entry_t* e = list_get(page_table, i);
         if (!strcmp(e->id.file, file) && !strcmp(e->id.tag, tag) && e->present && e->modified) {
             if (writeback(e, connections, logger) != EXIT_SUCCESS) return EXIT_FAILURE;
+        }
+        else {
+            log_debug(logger, "mm_flush_file_tag: página %s:%s page=%u no modificada o no presente, no se escribe",
+                      e->id.file, e->id.tag, e->id.page);
         }
     }
     return EXIT_SUCCESS;

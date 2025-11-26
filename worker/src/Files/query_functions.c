@@ -7,13 +7,13 @@ int process_instruction(t_instruction* instruction, t_worker_connections* connec
 
     switch (instruction->instruction) {
         case READ:
-            if (inst_read(instruction, connections, logger) != EXIT_SUCCESS) {
+            if (inst_read(instruction, connections, query_id, logger) != EXIT_SUCCESS) {
                 return EXIT_FAILURE;
             }
             
             break;
         case WRITE:
-            if (inst_write(instruction, connections, logger) != EXIT_SUCCESS) {
+            if (inst_write(instruction, connections, query_id, logger) != EXIT_SUCCESS) {
                 return EXIT_FAILURE;
             }
             break;
@@ -73,7 +73,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
 
     for (int i = 0; i < list_size(parts); ++i) {
         page_slice_t* s = list_get(parts, i);
-        page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections->socket_storage, logger);
+        page_entry_t* pe = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, connections, logger);
         if (!pe) 
         { 
             log_error(logger, "READ: no se pudo cargar pag %u", s->logical_page); 
@@ -111,8 +111,8 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
         return EXIT_FAILURE;
     }
 
-    // logs mínimos
-    log_info(logger, "## Query %d: - Instrucción realizada: READ", connections->worker_id); // :contentReference[oaicite:14]{index=14}
+    // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
+    log_info(logger, "## Query %d: - Acción: LEER - Dirección Física: %s - Valor: %s", connections->worker_id, instruction->param3, out); // :contentReference[oaicite:14]{index=14}
 
     // cleanup
     for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
@@ -260,7 +260,6 @@ int inst_end(t_instruction* instruction, t_worker_connections* connections, uint
         log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", query_id);
         return EXIT_FAILURE;
     }
-    serialize_query(connections->socket_master, query_id, 0);
     return EXIT_SUCCESS;
 }
 
@@ -299,7 +298,11 @@ int recieve_response_from_storage(t_worker_connections* connections, t_log* logg
             log_debug(logger, "Worker %d: Respuesta del Storage procesada correctamente", worker_id);
             return EXIT_SUCCESS;
             break;
+        default:
+            log_error(logger, "Worker %d: Código de respuesta desconocido %d recibido del Storage", worker_id, response_code);
+            return EXIT_FAILURE;   
     }
+    log_debug(logger, "Enviando notificación de error de query al Master");
     if(send(connections->socket_master, &response_code, sizeof(op_code_t), 0) == -1) {
         log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", worker_id);
         set_connections_status(0);

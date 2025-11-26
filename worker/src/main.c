@@ -125,7 +125,7 @@ int main(int argc, char* argv[]) {
 
             query_request->pc++;
             if(get_query_exit_status() || get_desalojo_status() || get_query_control_disconnected_status()) {
-                if (!get_query_control_disconnected_status()) {
+                if (get_query_control_disconnected_status()) {
                     log_warning(logger, "Worker %d: Query Control desconectado durante la ejecución de la query %s", worker_id, query_request->query_name);
                     if (send(connections->socket_master, &ack_code, sizeof(op_code_t), 0) == EXIT_FAILURE) {
                         log_error(logger, "Worker: Error al enviar ACK de desconexión al Master");
@@ -138,6 +138,7 @@ int main(int argc, char* argv[]) {
                 } 
                 else if(get_desalojo_status())
                 {
+                    log_debug(logger, "Worker %d: Desalojando la query %s por pedido del Master", worker_id, query_request->query_name);
                     if(send(connections->socket_master, &desalojo_code, sizeof(op_code_t), 0) == -1) {
                         log_error(logger, "Worker %d: Error al notificar al Master sobre cierre de conexión", worker_id);
                         set_connections_status(0);
