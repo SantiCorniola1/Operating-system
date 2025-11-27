@@ -84,6 +84,7 @@ void destroy_state_queues_and_mutexes(t_log *logger)
 void add_to_exit_queue(querys_conectadas_t *pcb, t_log *logger)
 {
     pcb->socket_worker_asociado = -1; // Desasociar del worker
+    pcb->query_socket = -1; // Desasociar del query control
     pthread_mutex_lock(&mutex_exit);
     queue_push(EXIT_queue, pcb);
     pthread_mutex_unlock(&mutex_exit);

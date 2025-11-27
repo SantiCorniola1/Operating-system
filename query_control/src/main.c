@@ -16,8 +16,8 @@ int main(int argc, char* argv[]) {
 //    int prioridad = atoi(argv[3]);
 
     char* config_path = "src/Config/query_control.config";
-    char* query_name = "STORAGE_4";
-    int prioridad = 6;
+    char* query_name = "TAG_EXISTENTE";
+    int prioridad = 1;
 
     // Validar prioridad
     if (prioridad < 0) {
