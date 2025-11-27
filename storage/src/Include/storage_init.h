@@ -3,13 +3,9 @@
 
 #include <stdbool.h>
 #include <commons/log.h>
+#include "../Include/storage_config.h"
 
 // Estructura del superbloque
-typedef struct
-{
-    int fs_size;
-    int block_size;
-} t_superblock;
 
 /**
  * @brief Crea la estructura base de directorios del filesystem
@@ -71,20 +67,6 @@ bool crear_archivo_inicial(char *punto_montaje, int block_size, t_log *logger);
  * @return true si la limpieza fue exitosa, false en caso contrario
  */
 bool limpiar_filesystem(char *punto_montaje, t_log *logger);
-
-/**
- * @brief Lee la configuración del superbloque
- * @param punto_montaje Directorio raíz del filesystem
- * @param logger Logger para registrar eventos
- * @return true si se cargó exitosamente, false en caso de error
- */
-bool leer_superblock(char *punto_montaje, t_log *logger);
-
-/**
- * @brief Libera la memoria de la estructura superblock
- * @param superblock Estructura superblock a liberar
- */
-void destruir_superblock(t_superblock *superblock);
 
 /**
  * @brief Crea un sub directorio file con valores iniciales

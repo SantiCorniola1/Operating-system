@@ -105,6 +105,18 @@ void master_process_connections(void *args)
             
             log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id); 
             break;
+        case FILE_PREEXISTENTE:
+            log_debug(logger, "## Mensaje de FILE PREEXISTENTE recibido");
+            if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {
+                log_error(logger, "Error al deserializar el mensaje de DESALOJO");
+                break;
+            }
+            socket = find_query_by_pid(pid)->query_socket;
+            disconect_query_control2(socket,socket_conexion, logger); 
+            send_exit_notifications("FILE PREEXISTENTE", socket, logger);
+            
+            log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id); 
+            break;
         case ESPACIO_INSUFICIENTE:
             log_debug(logger, "## Mensaje de ESPACIO INSUFICIENTE recibido");
             if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {

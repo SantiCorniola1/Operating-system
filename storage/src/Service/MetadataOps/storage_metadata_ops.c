@@ -41,8 +41,8 @@ t_file_metadata *leer_metadata(char *punto_montaje, char *nombre_file, char *nom
         free(metadata_path);
         return NULL;
     }
-
-    metadata->tamanio = config_get_int_value(config, "TAMANIO");
+    //metadata->tamanio = config_get_int_value(config, "TAMANIO");
+    metadata->tamanio = atoi(config_get_string_value(config, "TAMAÑO"));
 
     // Leer lista de bloques
     char **blocks_str_array = config_get_array_value(config, "BLOCKS");
@@ -105,7 +105,7 @@ bool escribir_metadata(char *punto_montaje, char *nombre_file, char *nombre_tag,
         return false;
     }
 
-    fprintf(file, "TAMANIO=%d\n", metadata->tamanio);
+    fprintf(file, "TAMAÑO=%d\n", metadata->tamanio);
 
     // Escribir lista de bloques
     fprintf(file, "BLOCKS=[");

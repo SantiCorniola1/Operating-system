@@ -53,7 +53,8 @@ typedef enum
     LECTURA_O_ESCRITURA_FUERA_DE_LIMITE=56,
     DISC=57,
     OPERACION_OK=58,
-
+    FILE_PREEXISTENTE=59,
+    
     // A definir
     OP_READ_BLOCK = 80,
     OP_WRITE_BLOCK = 81,

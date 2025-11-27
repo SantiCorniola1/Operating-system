@@ -72,8 +72,6 @@
 - `crear_bloques_fisicos()`: Crea todos los bloques físicos
 - `crear_archivo_inicial()`: Crea initial_file/BASE
 - `limpiar_filesystem()`: Limpia filesystem existente
-- `leer_superblock()`: Lee configuración del superbloque
-- `destruir_superblock()`: Libera superblock
 - `crear_sub_file()`: Crea nuevo File:Tag
 
 **Justificación**: Separa toda la lógica de FRESH_START del resto del código.

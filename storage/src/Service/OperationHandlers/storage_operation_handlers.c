@@ -23,8 +23,6 @@
 #define FILES_DIR "files"
 #define METADATA_FILE "metadata.config"
 
-// Declaraciones externas
-extern t_superblock *superblock;
 
 // Función auxiliar para enviar datos completos
 static int send_all(int socket_fd, const void *buffer, size_t length)
@@ -53,7 +51,7 @@ void handle_create_file(t_worker_info *worker_info, t_log *logger)
     if (deserialize_file_instruction(worker_info->socket_conexion, &instr))
     {
         log_error(logger, "Error deserializando CREATE del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
+        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
         return;
     }
 
@@ -62,7 +60,7 @@ void handle_create_file(t_worker_info *worker_info, t_log *logger)
     if (!crear_sub_file(config->punto_montaje, instr.file_name, instr.file_tag, logger))
     {
         log_error(logger, "Error creando File %s:%s", instr.file_name, instr.file_tag);
-        result = TAG_PREEXISTENTE;
+        result = FILE_PREEXISTENTE;
     }
     else
     {
@@ -70,7 +68,7 @@ void handle_create_file(t_worker_info *worker_info, t_log *logger)
         result = OPERACION_OK;
     }
 
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de CREATE al worker %d", worker_info->worker_id);
     }
@@ -86,7 +84,7 @@ void handle_truncate_file(t_worker_info *worker_info, t_log *logger)
     if (deserialize_truncate_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
         log_error(logger, "Error deserializando TRUNCATE del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
+        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
         return;
     }
 
@@ -100,7 +98,7 @@ void handle_truncate_file(t_worker_info *worker_info, t_log *logger)
     }
     else
     {
-        if (superblock == NULL && !leer_superblock(config->punto_montaje, logger))
+        if (superblock == NULL )
         {
             log_error(logger, "No se pudo leer el superbloque para TRUNCATE");
         }
@@ -149,7 +147,7 @@ void handle_truncate_file(t_worker_info *worker_info, t_log *logger)
         }
     }
 
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de TRUNCATE al worker %d", worker_info->worker_id);
     }
@@ -170,7 +168,7 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
 
     aplicar_retardo_operacion();
 
-    if (superblock == NULL && !leer_superblock(config->punto_montaje, logger))
+    if (superblock == NULL)
     {
         log_error(logger, "No se pudo leer el superbloque para WRITE");
         goto cleanup;
@@ -335,7 +333,7 @@ void handle_read_file(t_worker_info *worker_info, t_log *logger)
 
     aplicar_retardo_operacion();
 
-    if (superblock == NULL && !leer_superblock(config->punto_montaje, logger))
+    if (superblock == NULL)
     {
         log_error(logger, "No se pudo leer el superbloque para READ");
         goto cleanup;
@@ -463,7 +461,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
     if (deserialize_tag_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
         log_error(logger, "Error deserializando TAG del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
+        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
         return;
     }
 
@@ -572,7 +570,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
     log_info(logger, "##%u - Tag creado %s:%s", instr.query_id, instr.new_file_name, instr.new_file_tag);
     result = OPERACION_OK;
 
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de TAG al worker %d", worker_info->worker_id);
     }
@@ -583,7 +581,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
     return;
 
 response:
-    send(worker_info->socket_conexion, &result, sizeof(int), 0);
+    send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
     free(instr.file_name);
     free(instr.file_tag);
     free(instr.new_file_name);
@@ -593,12 +591,12 @@ response:
 void handle_commit_file(t_worker_info *worker_info, t_log *logger)
 {
     t_info_file instr;
-    int result = EXIT_FAILURE;
+    int result = TAG_PREEXISTENTE;
 
     if (deserialize_file_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
         log_error(logger, "Error deserializando COMMIT del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
+        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
         return;
     }
 
@@ -610,7 +608,7 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
         goto response;
     }
 
-    if (superblock == NULL && !leer_superblock(config->punto_montaje, logger))
+    if (superblock == NULL)
     {
         log_error(logger, "No se pudo leer el superbloque para COMMIT");
         goto response;
@@ -705,8 +703,10 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
             metadata->estado = COMMITED;
             if (escribir_metadata(config->punto_montaje, instr.file_name, instr.file_tag, metadata, logger))
             {
+        
                 log_info(logger, "##%u - Commit de File:Tag %s:%s", instr.query_id, instr.file_name, instr.file_tag);
                 result = OPERACION_OK;
+                printf("======>LLEGUE A OPERACION_OK");        
             }
             else
             {
@@ -719,7 +719,8 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
 
 response:
 
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
+    printf("result quedo en %d",result);
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de COMMIT al worker %d", worker_info->worker_id);
     }
@@ -753,7 +754,7 @@ void handle_delete_file(t_worker_info *worker_info, t_log *logger)
         goto response;
     }
 
-    if (superblock == NULL && !leer_superblock(config->punto_montaje, logger))
+    if (superblock == NULL)
     {
         log_error(logger, "No se pudo leer el superbloque para DELETE");
         goto response;

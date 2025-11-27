@@ -110,7 +110,7 @@ int storage_handle_worker_handshake(t_log *logger, int socket_conexion)
 
     log_debug(logger, "Handshake con Worker %d completado", worker_id);
 
-    if (superblock == NULL && !leer_superblock(config->punto_montaje, logger))
+    if (superblock == NULL)
     {
         log_error(logger, "No se pudo leer el superbloque para responder handshake");
         return -1;

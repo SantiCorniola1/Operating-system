@@ -23,8 +23,6 @@
 #define BITMAP_FILE "bitmap.bin"
 #define BLOCKS_HASH_INDEX_FILE "blocks_hash_index.config"
 
-// Variable global del superblock
-t_superblock *superblock = NULL;
 
 bool crear_estructura_directorios(char *punto_montaje, t_log *logger)
 {
@@ -67,42 +65,6 @@ bool crear_estructura_directorios(char *punto_montaje, t_log *logger)
     free(files_path);
 
     log_info(logger, "Estructura de directorios creada exitosamente");
-    return true;
-}
-
-bool crear_superblock(char *punto_montaje, t_log *logger)
-{
-    char *superblock_path = string_from_format("%s/%s", punto_montaje, SUPERBLOCK_FILE);
-
-    // verificar si ya existe
-    FILE *fileSuperBlock = fopen(superblock_path, "r");
-    if (fileSuperBlock != NULL)
-    {
-        log_info(logger, "Superblock encontrado en %s, se utilizará el existente.", superblock_path);
-        fclose(fileSuperBlock);
-        free(superblock_path);
-        return true;
-    }
-
-    log_info(logger, "Superblock no encontrado en %s, creando uno nuevo por defecto.", superblock_path);
-
-    // no existe entonces se crea
-    fileSuperBlock = fopen(superblock_path, "w");
-    if (fileSuperBlock == NULL)
-    {
-        log_error(logger, "Error al crear superblock: %s", superblock_path);
-        free(superblock_path);
-        return false;
-    }
-
-    // Escribir configuración inicial del superbloque
-    fprintf(fileSuperBlock, "FS_SIZE=16384\n");   // 16KB por defecto
-    fprintf(fileSuperBlock, "BLOCK_SIZE=1024\n"); // 1KB por bloque por defecto
-
-    fclose(fileSuperBlock);
-    free(superblock_path);
-
-    log_info(logger, "Superblock creado: %s", superblock_path);
     return true;
 }
 
@@ -390,51 +352,6 @@ bool limpiar_filesystem(char *punto_montaje, t_log *logger)
 
     log_info(logger, "Filesystem limpiado exitosamente (se conservó superblock.config si existía);");
     return true;
-}
-
-bool leer_superblock(char *punto_montaje, t_log *logger)
-{
-    char *superblock_path = string_from_format("%s/%s", punto_montaje, SUPERBLOCK_FILE);
-
-    t_config *config = config_create(superblock_path);
-    if (config == NULL)
-    {
-        log_error(logger, "Error al leer superblock: %s", superblock_path);
-        free(superblock_path);
-        return false;
-    }
-
-    superblock = malloc(sizeof(t_superblock));
-    if (superblock == NULL)
-    {
-        log_error(logger, "Error al asignar memoria para superblock");
-        config_destroy(config);
-        free(superblock_path);
-        return false;
-    }
-
-    superblock->fs_size = config_get_int_value(config, "FS_SIZE");
-    superblock->block_size = config_get_int_value(config, "BLOCK_SIZE");
-
-    config_destroy(config);
-    free(superblock_path);
-
-    log_debug(logger, "Superblock leído - FS_SIZE: %d, BLOCK_SIZE: %d", superblock->fs_size, superblock->block_size);
-
-    return true;
-}
-
-void destruir_superblock(t_superblock *sb)
-{
-    if (sb != NULL)
-    {
-        free(sb);
-    }
-
-    if (superblock == sb)
-    {
-        superblock = NULL;
-    }
 }
 
 bool crear_sub_file(char *punto_montaje, char *nombre_file, char *tag_file, t_log *logger)

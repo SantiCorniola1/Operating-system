@@ -302,6 +302,9 @@ int recieve_response_from_storage(t_worker_connections* connections, t_log* logg
             log_warning(logger, "Worker %d: Tag preexistente recibido del Storage", worker_id);
 
             break;
+        case FILE_PREEXISTENTE:
+            log_warning(logger, "Worker %d: File preexistente recibido del Storage", worker_id);
+            break;
         case ESPACIO_INSUFICIENTE:
             log_warning(logger, "Worker %d: Espacio insuficiente recibido del Storage", worker_id);
             break;

@@ -30,25 +30,18 @@ bool inicializar_filesystem(t_storage_config *config, t_log *logger)
         }
 
          // Crear superblock con valores por defecto (o verifica que existe)
-        if (!crear_superblock(config->punto_montaje, logger))
+        
+        if ( leer_config_fs("src/Config/superblock.config",logger) == NULL)
         {
-            log_error(logger, "Error al crear superblock");
-            return false;
-        }
-
-        // Leer configuración del superblock
-        if(!leer_superblock(config->punto_montaje, logger))
-        {
-            log_error(logger, "Error al leer configuración del superblock");
-            return false;
+            log_error(logger, "Error al cargar la configuración del storage");
+            log_destroy(logger);
+            return EXIT_FAILURE;
         }
     
-
         // Crear bitmap
         if (!crear_bitmap(config->punto_montaje, superblock->fs_size, superblock->block_size, logger))
         {
             log_error(logger, "Error al crear bitmap");
-            destruir_superblock(superblock);
             return false;
         }
 
@@ -56,7 +49,6 @@ bool inicializar_filesystem(t_storage_config *config, t_log *logger)
         if (!crear_blocks_hash_index(config->punto_montaje, logger))
         {
             log_error(logger, "Error al crear blocks hash index");
-            destruir_superblock(superblock);
             return false;
         }
 
@@ -64,7 +56,6 @@ bool inicializar_filesystem(t_storage_config *config, t_log *logger)
         if (!crear_bloques_fisicos(config->punto_montaje, superblock->fs_size, superblock->block_size, logger))
         {
             log_error(logger, "Error al crear bloques físicos");
-            destruir_superblock(superblock);
             return false;
         }
 
@@ -72,11 +63,9 @@ bool inicializar_filesystem(t_storage_config *config, t_log *logger)
         if (!crear_archivo_inicial(config->punto_montaje, superblock->block_size, logger))
         {
             log_error(logger, "Error al crear archivo inicial");
-            destruir_superblock(superblock);
             return false;
         }
 
-        destruir_superblock(superblock);
         log_info(logger, "Filesystem inicializado exitosamente");
     }
     else
@@ -84,13 +73,12 @@ bool inicializar_filesystem(t_storage_config *config, t_log *logger)
         log_info(logger, "FRESH_START=FALSE - Cargando filesystem existente");
 
         // Verificar que existan las estructuras necesarias
-        if(!leer_superblock(config->punto_montaje, logger))
+        if(superblock == NULL)
         {
             log_error(logger, "No se encontró filesystem existente válido");
             return false;
         }
 
-        destruir_superblock(superblock);
         log_info(logger, "Filesystem existente cargado exitosamente");
     }
 
