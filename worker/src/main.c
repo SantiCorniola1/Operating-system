@@ -66,6 +66,13 @@ int main(int argc, char* argv[]) {
         log_destroy(logger);
         return EXIT_FAILURE;
     }
+    // Asignar algoritmo
+    log_debug(logger, "Algoritmo de reemplazo de páginas: %s", config_algoritmo_reemplazo());
+    if (strcmp(config_algoritmo_reemplazo(), "CLOCK-M") == 0) {
+        mm_set_algorithm_clockm(true);
+    } else {
+        mm_set_algorithm_clockm(false);
+    }
 
 
     log_debug(logger, "Worker %d inicializado correctamente", worker_id);
