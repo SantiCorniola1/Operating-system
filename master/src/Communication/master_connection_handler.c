@@ -123,6 +123,7 @@ void master_process_connections(void *args)
                 log_error(logger, "Error al deserializar el mensaje de DESALOJO");
                 break;
             }
+            log_debug(logger, "ESCRITURA NO PERMITIDA para PID %d con PC %d", pid, pc);
             socket = find_query_by_pid(pid)->query_socket;
             disconect_query_control2(socket,socket_conexion, logger);  
             send_exit_notifications("ESCRITURA NO PERMITIDA", socket, logger);
@@ -135,6 +136,7 @@ void master_process_connections(void *args)
                 log_error(logger, "Error al deserializar el mensaje de DESALOJO");
                 break;
             }
+            log_debug(logger, "LECTURA O ESCRITURA FUERA DE LIMITE para PID %d con PC %d", pid, pc);
             socket = find_query_by_pid(pid)->query_socket;
             disconect_query_control2(socket,socket_conexion, logger); 
             send_exit_notifications("LECTURA O ESCRITURA FUERA DE LIMITE", socket, logger);
@@ -155,8 +157,8 @@ void master_process_connections(void *args)
             remove_from_EXEC_list_by_pid(pid_desalojo, logger);
             if (query_desalojo != NULL) {
                 query_desalojo->pc = pc_desalojo;
-                add_to_READY_list_without_post(query_desalojo, logger);
                 log_info(logger, "## Se desaloja la Query <%i> (%i) del Worker <socket %i> - Motivo: <DESALOJO>", query_desalojo->pid,query_desalojo->prioridad,query_desalojo->socket_worker_asociado);
+                add_to_READY_list_without_post(query_desalojo, logger);
             } else {
                 log_warning(logger, "No se encontró la Query asociada al PID %d para desalojo", pid_desalojo);
             }

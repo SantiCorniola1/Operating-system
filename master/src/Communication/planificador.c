@@ -262,11 +262,11 @@ static querys_conectadas_t* get_next_process_priority(int aging_time, t_log *log
         highest_priority_exec = list_get(EXEC_list, 0);
         for (int i = 1; i < list_size(EXEC_list); i++) {
             querys_conectadas_t* pcb = list_get(EXEC_list, i);
-            if (pcb->prioridad < highest_priority_exec->prioridad) {
+            if (pcb->prioridad > highest_priority_exec->prioridad) {
                 highest_priority_exec = pcb;
             }
         }
-        log_debug(logger, "PRIORIDADES: Mayor prioridad en EXEC - PID %d con prioridad %d", 
+        log_debug(logger, "PRIORIDADES: Menor prioridad en EXEC - PID %d con prioridad %d", 
                  highest_priority_exec->pid, highest_priority_exec->prioridad);
     }
 
