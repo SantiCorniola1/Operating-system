@@ -21,7 +21,7 @@ int buscar_bloque_libre(char *punto_montaje, int fs_size, int block_size, t_log 
 
     int fildes = fileno(file);
 
-    void *mapeo = mmap(0, file_size, PROT_READ, MAP_SHARED, fildes, 0);
+    void *mapeo = mmap(0, file_size, PROT_READ | PROT_WRITE, MAP_SHARED, fildes, 0);
     if (mapeo == MAP_FAILED)
     {
         log_error(logger, "Error al mapear el bitmap en memoria: %s", bitmap_path);
@@ -144,3 +144,4 @@ bool marcar_bloque_libre(char *punto_montaje, int bloque_numero, int fs_size, in
 
     log_info(logger, "##%d Bloque Físico Liberado Número de Bloque: %d", query_id, bloque_numero);    return true;
 }
+

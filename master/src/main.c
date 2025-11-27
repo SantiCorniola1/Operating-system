@@ -77,7 +77,7 @@ int main(int argc, char* argv[]) {
         .aging_time = config->tiempo_aging
     };
 
-    if(strcmp(config->algoritmo_planificacion, "PRIORIDADES") == 0)
+    if(strcmp(config->algoritmo_planificacion, "PRIORIDADES") == 0 && config->tiempo_aging > 0)
     {
         if (pthread_create(&aging_thread, NULL, aging_loop, &aging_args) != 0) {
             log_error(logger, "Error al crear el hilo de aging");

@@ -10,9 +10,6 @@
 
 #define LOGICAL_BLOCKS_DIR "logical_blocks"
 
-// Declaración externa del superblock
-extern t_superblock *superblock;
-
 bool crear_hard_link_bloque(char *punto_montaje, char *nombre_file,
                             char *nombre_tag, int bloque_logico,
                             int bloque_fisico, t_log *logger, uint32_t query_id) {

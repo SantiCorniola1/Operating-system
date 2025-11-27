@@ -477,6 +477,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
     if (existe_file_tag(config->punto_montaje, instr.new_file_name, instr.new_file_tag, logger))
     {
         log_error(logger, "TAG: El destino %s:%s ya existe", instr.new_file_name, instr.new_file_tag);
+        result= TAG_PREEXISTENTE;
         goto response;
     }
 
@@ -596,7 +597,7 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
     if (deserialize_file_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
         log_error(logger, "Error deserializando COMMIT del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
+        result=EXIT_FAILURE;
         return;
     }
 
@@ -605,12 +606,14 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
     if (!existe_file_tag(config->punto_montaje, instr.file_name, instr.file_tag, logger))
     {
         log_error(logger, "COMMIT: File:Tag %s:%s inexistente", instr.file_name, instr.file_tag);
+        result=TAG_INEXISTENTE;
         goto response;
     }
 
     if (superblock == NULL)
     {
         log_error(logger, "No se pudo leer el superbloque para COMMIT");
+        result=EXIT_FAILURE;
         goto response;
     }
 
@@ -618,6 +621,7 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
         t_file_metadata *metadata = leer_metadata(config->punto_montaje, instr.file_name, instr.file_tag, logger);
         if (metadata == NULL)
         {
+            result=EXIT_FAILURE;
             goto response;
         }
 
@@ -706,7 +710,8 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
         
                 log_info(logger, "##%u - Commit de File:Tag %s:%s", instr.query_id, instr.file_name, instr.file_tag);
                 result = OPERACION_OK;
-                printf("======>LLEGUE A OPERACION_OK");        
+                printf("======>LLEGUE A OPERACION_OK");    
+                goto response;    
             }
             else
             {
@@ -724,6 +729,7 @@ response:
     {
         log_error(logger, "No se pudo enviar resultado de COMMIT al worker %d", worker_info->worker_id);
     }
+    printf("despues del send mandé el codigo %d",result);
     free(instr.file_name);
     free(instr.file_tag);
 }
@@ -731,12 +737,12 @@ response:
 void handle_delete_file(t_worker_info *worker_info, t_log *logger)
 {
     t_info_file instr;
-    int result = EXIT_FAILURE;
+    op_code_t result = EXIT_FAILURE;
 
     if (deserialize_file_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
         log_error(logger, "Error deserializando DELETE del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(int), 0);
+        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
         return;
     }
 
@@ -817,7 +823,7 @@ void handle_delete_file(t_worker_info *worker_info, t_log *logger)
     result = OPERACION_OK;
 
 response:
-    if (send(worker_info->socket_conexion, &result, sizeof(int), 0) <= 0)
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de DELETE al worker %d", worker_info->worker_id);
     }

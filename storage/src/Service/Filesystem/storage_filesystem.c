@@ -29,15 +29,7 @@ bool inicializar_filesystem(t_storage_config *config, t_log *logger)
             return false;
         }
 
-         // Crear superblock con valores por defecto (o verifica que existe)
-        
-        if ( leer_config_fs("src/Config/superblock.config",logger) == NULL)
-        {
-            log_error(logger, "Error al cargar la configuración del storage");
-            log_destroy(logger);
-            return EXIT_FAILURE;
-        }
-    
+       
         // Crear bitmap
         if (!crear_bitmap(config->punto_montaje, superblock->fs_size, superblock->block_size, logger))
         {

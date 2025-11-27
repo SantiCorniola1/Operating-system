@@ -28,6 +28,16 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+
+      // Crear superblock con valores por defecto (o verifica que existe)
+        
+    if ( leer_config_fs("src/Config/superblock.config",logger) == NULL)
+    {
+        log_error(logger, "Error al cargar la configuración del storage");
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
     // Inicializar filesystem según FRESH_START
     if (!inicializar_filesystem(config, logger))
     {
@@ -58,7 +68,9 @@ int main(int argc, char *argv[])
         // Continuar atendiendo clientes
     }
 
+    
     // Limpiar recursos
+    
     close(socket_storage);
     destruir_config_storage(config);
     log_destroy(logger);

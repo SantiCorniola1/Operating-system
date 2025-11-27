@@ -255,9 +255,13 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
         if (victim_idx < 0) return EXIT_FAILURE;
         page_entry_t* v = list_get(page_table, victim_idx);
 
-        int writeback_result = writeback(v, connections, logger);
-
-        if (v->modified && writeback_result != EXIT_SUCCESS) return writeback_result;
+        int writeback_result = EXIT_SUCCESS;
+        if (v->modified) {
+            writeback_result = writeback(v, connections, logger);
+            if (writeback_result != EXIT_SUCCESS) {
+                return writeback_result;
+            }
+        }
 
         // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
         log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
@@ -270,7 +274,7 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
                  e->id.file, e->id.tag, e->id.page);
         frame = v->frame;
 
-        v->frame = -1;
+      
         v->present = false;
         v->use = false;
         v->last_use_ts = 0;
@@ -380,7 +384,7 @@ void mm_memory_reset_space(uint32_t query_id, t_log* logger) {
         log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
                  query_id, e->frame, e->id.file, e->id.tag);
                  
-        e->frame = -1;
+       
         e->present = false;
         e->modified = false;
         e->use = false;
