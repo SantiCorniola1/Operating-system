@@ -16,6 +16,8 @@
 #include <string.h>
 #include <errno.h>
 #include "utils/utils.h"
+#include <dirent.h>
+#include <sys/types.h>
 
 #define INITIAL_FILE_NAME "initial_file"
 #define INITIAL_TAG_NAME "BASE"
@@ -836,9 +838,23 @@ void handle_delete_file(t_worker_info *worker_info, t_log *logger)
     {
         char *file_tag_path = generar_path_file_tag(config->punto_montaje, instr.file_name, instr.file_tag);
         char *logical_blocks_path = string_from_format("%s/%s", file_tag_path, LOGICAL_BLOCKS_DIR);
-        char *metadata_path = string_from_format("../%s/%s", file_tag_path, METADATA_FILE);
+        char *metadata_path = string_from_format("%s/%s", file_tag_path, METADATA_FILE);
 
         remove(metadata_path);
+
+        DIR *dir = opendir(logical_blocks_path);
+            if (dir) {
+                struct dirent *entry;
+                    while ((entry = readdir(dir)) != NULL) {
+                        if (entry->d_type == DT_REG) {
+                            char *file_path = string_from_format("%s/%s", logical_blocks_path, entry->d_name);
+                            remove(file_path);
+                            free(file_path);
+                        }
+                    }
+                closedir(dir);    
+            }
+
         rmdir(logical_blocks_path);
         if (rmdir(file_tag_path) != 0)
         {
