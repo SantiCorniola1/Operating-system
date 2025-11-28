@@ -150,7 +150,7 @@ int main(int argc, char* argv[]) {
                         break;
                     }
                                     // Hacemos FLUSH y borramos la memoria
-                    if (mm_flush_all(connections, logger) != EXIT_SUCCESS) {
+                    if (mm_flush_all(connections, query_request->query_id, logger) != EXIT_SUCCESS) {
                         log_error(logger, "Error al hacer FLUSH antes de devolver la query al Master");
                         set_connections_status(0);
                         break;

@@ -418,7 +418,7 @@ static int serialize_and_send_query(int socket_worker, querys_conectadas_t* quer
     // Serializar PID, tamaño de nombre de la query, nombre de la query y PC
     memcpy(paquete->buffer->stream, &query->pid, sizeof(uint32_t));
     memcpy(paquete->buffer->stream + sizeof(uint32_t), &query_name_length, sizeof(uint32_t));
-    printf("query_name_enviado: %s\n", query->query_name);
+    //printf("query_name_enviado: %s\n", query->query_name);
     memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t), query->query_name, query_name_length);
     memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + query_name_length, &query->pc, sizeof(uint32_t));
 
@@ -525,15 +525,15 @@ void process_READY_list(char* algoritmo,int aging_time, t_log* logger) {
         log_debug(logger, "No hay procesos que pueda ejecutar en READY");
         return;
     }
-    printf("Proceso seleccionado PID %d con prioridad %d\n", next_process->pid, next_process->prioridad);
+    //printf("Proceso seleccionado PID %d con prioridad %d\n", next_process->pid, next_process->prioridad);
     
 
     if (can_execute_query(next_process,algoritmo, logger)) {
-        printf("Ejecutando proceso PID %d\n", next_process->pid);
+        //printf("Ejecutando proceso PID %d\n", next_process->pid);
         execute_query(next_process, logger);
     } else {
        
-        printf("No se puede ejecutar proceso PID %d, devolviendo a READY\n", next_process->pid);
+        //printf("No se puede ejecutar proceso PID %d, devolviendo a READY\n", next_process->pid);
 
     }
 }

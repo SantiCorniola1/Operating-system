@@ -40,7 +40,7 @@ t_query_control_connection* query_control_init_connection(char* ip_master, char*
         return NULL;
     }
 
-    log_info(logger, "Conexión al master: “## Conexión al Master exitosa. IP: <%i>, Puerto: <%i>”",
+    log_info(logger, "Conexión al master: “## Conexión al Master exitosa. IP: <%s>, Puerto: <%s>”",
              ip_master, puerto_master);
     return connection;
 }

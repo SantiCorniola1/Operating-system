@@ -243,7 +243,7 @@ if (recv(socket_conexion, &prioridad, sizeof(int), MSG_WAITALL) <= 0) {
 
 
 querys_conectadas_t* new_query = add_to_query_control_connected_list(socket_conexion, prioridad, query_name);
-printf("New Query added with PID %d\n", new_query->pid);
+//printf("New Query added with PID %d\n", new_query->pid);
 add_to_READY_list(new_query, logger);
 post_sem_aging();
 log_info(logger, "Conexión de Query Control: “## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%i> - Id asignado: <%i>. Nivel multiprocesamiento <%i>”", //TODO completar

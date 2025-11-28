@@ -227,12 +227,12 @@ static int victim_clockm_index(void) {
 }
 
 // --- escribir víctima sucia a Storage (bloque lógico -> físico en Storage) ---
-static int writeback(page_entry_t* e, t_worker_connections* connections, t_log* logger) {
+static int writeback(page_entry_t* e, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
     void* src = memory_frame_ptr((uint32_t)e->frame);
     if (!src) return EXIT_FAILURE;
 
     if (serialize_write_block(connections->socket_storage, e->id.file, e->id.tag, e->id.page,
-                              src, memory_space->page_size) != EXIT_SUCCESS) {
+                              src, memory_space->page_size, query_id) != EXIT_SUCCESS) {
         log_error(logger, "Writeback falló %s:%s page=%u", e->id.file, e->id.tag, e->id.page);
         return EXIT_FAILURE;
     }
@@ -257,7 +257,7 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
 
         int writeback_result = EXIT_SUCCESS;
         if (v->modified) {
-            writeback_result = writeback(v, connections, logger);
+            writeback_result = writeback(v, connections, query_id, logger);
             if (writeback_result != EXIT_SUCCESS) {
                 return writeback_result;
             }
@@ -287,7 +287,7 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
 
     log_debug(logger, "Cargando página %s:%s page=%u en frame %d", e->id.file, e->id.tag, e->id.page, frame);
 
-    if (serialize_read_block(connections->socket_storage, e->id.file, e->id.tag, e->id.page) != EXIT_SUCCESS) {
+    if (serialize_read_block(connections->socket_storage, e->id.file, e->id.tag, e->id.page, query_id) != EXIT_SUCCESS) {
         return EXIT_FAILURE;
     }
 
@@ -306,6 +306,10 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
     e->modified = false;
     e->last_use_ts = next_tick();
 
+    // Log Obligatorio: “Query <QUERY_ID>: - Memoria Add - File: <FILE> - Tag: <TAG> - Pagina: <NUMERO_PAGINA> - Marco: <NUMERO_MARCO>”
+    log_info(logger, "## Query %d: - Memoria Add - File: %s - Tag: %s - Pagina: %u - Marco: %d",
+             query_id, e->id.file, e->id.tag, e->id.page, frame);
+
     // Log Obligatorio: “Query <QUERY_ID>: Se asigna el Marco: <NUMERO_MARCO> a la Página: <NUMERO_PAGINA> perteneciente al - File: <FILE> - Tag: <TAG>”
     log_info(logger, "## Query %d: Se asigna el Marco: %d a la Página: %u perteneciente al - File: %s - Tag: %s",
              query_id, frame, e->id.page, e->id.file, e->id.tag);
@@ -321,6 +325,10 @@ int mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page
     if (!page_table) page_table = list_create();
     page_entry_t* e = ensure_entry(file, tag, logical_page);
     if (!e->present) {
+        // Log Obligatorio: “Query <QUERY_ID>: - Memoria Miss - File: <FILE> - Tag: <TAG> - Pagina: <NUMERO_PAGINA>”
+        log_info(logger, "## Query %d: - Memoria Miss - File: %s - Tag: %s - Pagina: %u",
+                 query_id, e->id.file, e->id.tag, e->id.page);
+
         int load_result = load_from_storage(e, connections, query_id, logger);
         if (load_result != EXIT_SUCCESS) return load_result;
     }
@@ -330,28 +338,24 @@ int mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page
     return EXIT_SUCCESS;
 }
 
-int mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* connections, t_log* logger) {
+int mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
     if (!page_table) return EXIT_SUCCESS;
     for (int i = 0; i < list_size(page_table); ++i) {
         page_entry_t* e = list_get(page_table, i);
         if (!strcmp(e->id.file, file) && !strcmp(e->id.tag, tag) && e->present && e->modified) {
-            int writeback_result = writeback(e, connections, logger);
+            int writeback_result = writeback(e, connections, query_id, logger);
             if (writeback_result != EXIT_SUCCESS) return writeback_result;
-        }
-        else {
-            log_debug(logger, "mm_flush_file_tag: página %s:%s page=%u no modificada o no presente, no se escribe",
-                      e->id.file, e->id.tag, e->id.page);
         }
     }
     return EXIT_SUCCESS;
 }
 
-int mm_flush_all(t_worker_connections* connections, t_log* logger) {
+int mm_flush_all(t_worker_connections* connections, uint32_t query_id, t_log* logger) {
     if (!page_table) return EXIT_SUCCESS;
     for (int i = 0; i < list_size(page_table); ++i) {
         page_entry_t* e = list_get(page_table, i);
         if (e->present && e->modified) {
-            int writeback_result = writeback(e, connections, logger);
+            int writeback_result = writeback(e, connections, query_id, logger);
             if (writeback_result != EXIT_SUCCESS) return writeback_result;
         }
     }

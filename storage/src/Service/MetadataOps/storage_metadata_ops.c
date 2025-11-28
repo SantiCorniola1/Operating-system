@@ -363,9 +363,7 @@ bool agregar_bloques_file(char *punto_montaje, char *nombre_file, char *nombre_t
 bool eliminar_bloques_file(char *punto_montaje, char *nombre_file, char *nombre_tag, int bloques_actual, int cantidad_quitar, t_log *logger, uint32_t query_id)
 {
     if (cantidad_quitar <= 0)
-    {
         return true;
-    }
 
     if (cantidad_quitar > bloques_actual)
     {
@@ -383,53 +381,81 @@ bool eliminar_bloques_file(char *punto_montaje, char *nombre_file, char *nombre_
     for (int i = 0; i < cantidad_quitar; i++)
     {
         int bloque_logico = (bloques_actual - 1) - i;
-        int bloque_fisico = eliminar_hard_link_bloque(punto_montaje, nombre_file, nombre_tag, bloque_logico, logger);
+
+        int bloque_fisico = eliminar_hard_link_bloque(
+            punto_montaje, nombre_file, nombre_tag, bloque_logico, logger);
 
         if (bloque_fisico == -1)
-        {
             return false;
-        }
 
-        log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d",
-                 query_id, nombre_file, nombre_tag, bloque_logico, bloque_fisico);
+        log_info(logger,
+                 "##%d - %s:%s Hardlink eliminado: lógico %d → físico %d",
+                 query_id, nombre_file, nombre_tag,
+                 bloque_logico, bloque_fisico);
 
+        // 2) Ver cuántos hardlinks quedan del bloque físico
         char *physical_block_path = generar_path_bloque_fisico(punto_montaje, bloque_fisico);
-        struct stat stat_buf;
-        if (stat(physical_block_path, &stat_buf) != 0)
-        {
-            log_error(logger, "No se pudo obtener stat del bloque físico %d", bloque_fisico);
-            free(physical_block_path);
-            return false;
-        }
-
-        if (stat_buf.st_nlink == 1)
-        {
-            if (!marcar_bloque_libre(punto_montaje, bloque_fisico, superblock->fs_size, superblock->block_size, logger, query_id))
-            {
-                free(physical_block_path);
-                return false;
-            }
-
-            log_info(logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, bloque_fisico);
-        }
-
+        struct stat sb;
+        bool existe = (stat(physical_block_path, &sb) == 0);
         free(physical_block_path);
 
-        if (!remover_ultimo_bloque_de_metadata(punto_montaje, nombre_file, nombre_tag, logger))
+        if (!existe)
+        {
+            remover_ultimo_bloque_de_metadata(punto_montaje, nombre_file, nombre_tag, logger);
+            continue;
+        }
+
+        if (sb.st_nlink > 1)
+        {
+            log_info(logger,
+                     "##%d - Bloque físico %d NO liberado (st_nlink=%ld, aún lo usan otros)",
+                     query_id, bloque_fisico, sb.st_nlink);
+
+            remover_ultimo_bloque_de_metadata(punto_montaje, nombre_file, nombre_tag, logger);
+            continue;
+        }
+
+        log_info(logger,
+                 "##%d - Bloque físico %d será liberado (sin más referencias)",
+                 query_id, bloque_fisico);
+
+        char *contenido = leer_bloque_fisico(punto_montaje, bloque_fisico,
+                                             superblock->block_size, logger);
+
+        if (contenido)
+        {
+            char *hash = calcular_hash_bloque(contenido, superblock->block_size, logger);
+            if (hash)
+            {
+                eliminar_hash_del_indice(punto_montaje, hash, logger);
+                free(hash);
+            }
+            free(contenido);
+        }
+
+        
+        marcar_bloque_libre(punto_montaje, bloque_fisico,
+                            superblock->fs_size, superblock->block_size,
+                            logger, query_id);
+
+        log_info(logger, "##%d - Bloque Físico Liberado - Número: %d",
+                 query_id, bloque_fisico);
+
+        
+        eliminar_bloque_fisico(punto_montaje, bloque_fisico,
+                               superblock->block_size, logger);
+
+            
+        if (!remover_ultimo_bloque_de_metadata(punto_montaje, nombre_file,
+                                               nombre_tag, logger))
         {
             return false;
         }
-    }
-
-    int nuevo_tamanio_bytes = (bloques_actual - cantidad_quitar) * superblock->block_size;
-
-    if (!actualizar_tamanio_metadata(punto_montaje, nombre_file, nombre_tag, nuevo_tamanio_bytes, logger))
-    {
-        return false;
     }
 
     return true;
 }
+
 
 // Funciones auxiliares internas
 static char *agregar_bloque_a_lista(const char *blocks_str, int nuevo_bloque)

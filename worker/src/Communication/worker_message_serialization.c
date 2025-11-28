@@ -51,7 +51,7 @@ int deserialize_query(t_query_request* query_request, int socket_master)
 }
 
 
-int serialize_create_instruction(int storage_socket, char *file_name, char *file_tag)
+int serialize_create_instruction(int storage_socket, char *file_name, char *file_tag, uint32_t query_id)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete)
@@ -69,7 +69,7 @@ int serialize_create_instruction(int storage_socket, char *file_name, char *file
     uint32_t file_tag_length = strlen(file_tag);
 
     // Calcular el tamaño del stream
-    paquete->buffer->stream_size = sizeof(uint32_t) + file_name_length + sizeof(uint32_t) + file_tag_length;
+    paquete->buffer->stream_size = sizeof(uint32_t) + file_name_length + sizeof(uint32_t) + file_tag_length + sizeof(uint32_t);
     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
     if (!paquete->buffer->stream)
     {
@@ -83,7 +83,7 @@ int serialize_create_instruction(int storage_socket, char *file_name, char *file
     memcpy(paquete->buffer->stream + sizeof(uint32_t), file_name, file_name_length);
     memcpy(paquete->buffer->stream + sizeof(uint32_t) + file_name_length, &file_tag_length, sizeof(uint32_t));
     memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length, file_tag, file_tag_length);
-
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length + file_tag_length, &query_id, sizeof(uint32_t));
     // Enviar op_code
     if (send(storage_socket, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
     {
@@ -164,139 +164,13 @@ int serialize_query(int master_socket, uint32_t pid, uint32_t pc)
     return EXIT_SUCCESS;
 }
 
-int serialize_commit_instruction(int storage_socket, char *file_name, char *file_tag)
+int serialize_commit_instruction(int storage_socket, char *file_name, char *file_tag, uint32_t query_id)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete)
         return EXIT_FAILURE;
 
     paquete->op_code = OP_COMMIT;
-    paquete->buffer = malloc(sizeof(t_buffer));
-    if (!paquete->buffer)
-    {
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    uint32_t file_name_length = strlen(file_name);
-    uint32_t file_tag_length = strlen(file_tag);
-
-    // Calcular el tamaño del stream
-    paquete->buffer->stream_size = sizeof(uint32_t) + file_name_length + sizeof(uint32_t) + file_tag_length;
-    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
-    if (!paquete->buffer->stream)
-    {
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    // Serializar file_name_length, file_name, file_tag_length y file_tag
-    memcpy(paquete->buffer->stream, &file_name_length, sizeof(uint32_t));
-    memcpy(paquete->buffer->stream + sizeof(uint32_t), file_name, file_name_length);
-    memcpy(paquete->buffer->stream + sizeof(uint32_t) + file_name_length, &file_tag_length, sizeof(uint32_t));
-    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length, file_tag, file_tag_length);
-
-    // Enviar op_code
-    if (send(storage_socket, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
-    {
-        free(paquete->buffer->stream);
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    // Enviar tamaño del stream
-    if (send(storage_socket, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
-    {
-        free(paquete->buffer->stream);
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    // Enviar stream
-    if (send(storage_socket, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
-    {
-        free(paquete->buffer->stream);
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    return EXIT_SUCCESS;
-}
-
-int serialize_delete_instruction(int storage_socket, char *file_name, char *file_tag)
-{
-    t_paquete *paquete = malloc(sizeof(t_paquete));
-    if (!paquete)
-        return EXIT_FAILURE;
-
-    paquete->op_code = OP_DELETE;
-    paquete->buffer = malloc(sizeof(t_buffer));
-    if (!paquete->buffer)
-    {
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    uint32_t file_name_length = strlen(file_name);
-    uint32_t file_tag_length = strlen(file_tag);
-
-    // Calcular el tamaño del stream
-    paquete->buffer->stream_size = sizeof(uint32_t) + file_name_length + sizeof(uint32_t) + file_tag_length;
-    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
-    if (!paquete->buffer->stream)
-    {
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    // Serializar file_name_length, file_name, file_tag_length y file_tag
-    memcpy(paquete->buffer->stream, &file_name_length, sizeof(uint32_t));
-    memcpy(paquete->buffer->stream + sizeof(uint32_t), file_name, file_name_length);
-    memcpy(paquete->buffer->stream + sizeof(uint32_t) + file_name_length, &file_tag_length, sizeof(uint32_t));
-    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length, file_tag, file_tag_length);
-
-    // Enviar op_code
-    if (send(storage_socket, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
-    {
-        free(paquete->buffer->stream);
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    // Enviar tamaño del stream
-    if (send(storage_socket, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
-    {
-        free(paquete->buffer->stream);
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    // Enviar stream
-    if (send(storage_socket, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
-    {
-        free(paquete->buffer->stream);
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    return EXIT_SUCCESS;
-}
-
-int serialize_truncate_instruction(int storage_socket, char *file_name, char *file_tag, uint32_t size)
-{
-    t_paquete *paquete = malloc(sizeof(t_paquete));
-    if (!paquete)
-        return EXIT_FAILURE;
-
-    paquete->op_code = OP_TRUNCATE;
     paquete->buffer = malloc(sizeof(t_buffer));
     if (!paquete->buffer)
     {
@@ -317,12 +191,12 @@ int serialize_truncate_instruction(int storage_socket, char *file_name, char *fi
         return EXIT_FAILURE;
     }
 
-    // Serializar file_name_length, file_name, file_tag_length, file_tag y size
+    // Serializar file_name_length, file_name, file_tag_length y file_tag
     memcpy(paquete->buffer->stream, &file_name_length, sizeof(uint32_t));
     memcpy(paquete->buffer->stream + sizeof(uint32_t), file_name, file_name_length);
     memcpy(paquete->buffer->stream + sizeof(uint32_t) + file_name_length, &file_tag_length, sizeof(uint32_t));
     memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length, file_tag, file_tag_length);
-    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length + file_tag_length, &size, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length + file_tag_length, &query_id, sizeof(uint32_t));
 
     // Enviar op_code
     if (send(storage_socket, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
@@ -354,7 +228,136 @@ int serialize_truncate_instruction(int storage_socket, char *file_name, char *fi
     return EXIT_SUCCESS;
 }
 
-int serialize_tag_instruction(int storage_socket, char *file_name, char *file_tag, char *new_file_name, char *new_file_tag)
+int serialize_delete_instruction(int storage_socket, char *file_name, char *file_tag, uint32_t query_id)
+{
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete)
+        return EXIT_FAILURE;
+
+    paquete->op_code = OP_DELETE;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer)
+    {
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    uint32_t file_name_length = strlen(file_name);
+    uint32_t file_tag_length = strlen(file_tag);
+
+    // Calcular el tamaño del stream
+    paquete->buffer->stream_size = sizeof(uint32_t) + file_name_length + sizeof(uint32_t) + file_tag_length + sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream)
+    {
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Serializar file_name_length, file_name, file_tag_length y file_tag
+    memcpy(paquete->buffer->stream, &file_name_length, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + sizeof(uint32_t), file_name, file_name_length);
+    memcpy(paquete->buffer->stream + sizeof(uint32_t) + file_name_length, &file_tag_length, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length, file_tag, file_tag_length);
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length + file_tag_length, &query_id, sizeof(uint32_t));
+
+    // Enviar op_code
+    if (send(storage_socket, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar tamaño del stream
+    if (send(storage_socket, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar stream
+    if (send(storage_socket, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    return EXIT_SUCCESS;
+}
+
+int serialize_truncate_instruction(int storage_socket, char *file_name, char *file_tag, uint32_t size, uint32_t query_id)
+{
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete)
+        return EXIT_FAILURE;
+
+    paquete->op_code = OP_TRUNCATE;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer)
+    {
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    uint32_t file_name_length = strlen(file_name);
+    uint32_t file_tag_length = strlen(file_tag);
+
+    // Calcular el tamaño del stream
+    paquete->buffer->stream_size = sizeof(uint32_t) + file_name_length + sizeof(uint32_t) + file_tag_length + sizeof(uint32_t) + sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream)
+    {
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Serializar file_name_length, file_name, file_tag_length, file_tag, size, query_id
+    memcpy(paquete->buffer->stream, &file_name_length, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + sizeof(uint32_t), file_name, file_name_length);
+    memcpy(paquete->buffer->stream + sizeof(uint32_t) + file_name_length, &file_tag_length, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length, file_tag, file_tag_length);
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + file_name_length + file_tag_length, &size, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + 3 * sizeof(uint32_t) + file_name_length + file_tag_length, &query_id, sizeof(uint32_t));
+
+    // Enviar op_code
+    if (send(storage_socket, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar tamaño del stream
+    if (send(storage_socket, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar stream
+    if (send(storage_socket, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    return EXIT_SUCCESS;
+}
+
+int serialize_tag_instruction(int storage_socket, char *file_name, char *file_tag, char *new_file_name, char *new_file_tag, uint32_t query_id)
 {
 
 
@@ -377,7 +380,7 @@ int serialize_tag_instruction(int storage_socket, char *file_name, char *file_ta
 
     // Calcular el tamaño del stream
     paquete->buffer->stream_size = sizeof(uint32_t) + file_name_length + sizeof(uint32_t) + file_tag_length +
-                                  sizeof(uint32_t) + new_file_name_length + sizeof(uint32_t) + new_file_tag_length;
+                                  sizeof(uint32_t) + new_file_name_length + sizeof(uint32_t) + new_file_tag_length + sizeof(uint32_t);
     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
     if (!paquete->buffer->stream)
     {
@@ -403,6 +406,8 @@ int serialize_tag_instruction(int storage_socket, char *file_name, char *file_ta
     memcpy(paquete->buffer->stream + offset, &new_file_tag_length, sizeof(uint32_t));
     offset += sizeof(uint32_t);
     memcpy(paquete->buffer->stream + offset, new_file_tag, new_file_tag_length);
+    offset += new_file_tag_length;
+    memcpy(paquete->buffer->stream + offset, &query_id, sizeof(uint32_t));
 
     // Enviar op_code
     if (send(storage_socket, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
@@ -432,13 +437,13 @@ int serialize_tag_instruction(int storage_socket, char *file_name, char *file_ta
     return EXIT_SUCCESS;
 }
 
-int serialize_read_block (int sock, const char* file, const char* tag, uint32_t block) {
+int serialize_read_block (int sock, const char* file, const char* tag, uint32_t block, uint32_t query_id) {
     t_paquete* p = malloc(sizeof(t_paquete));
     p->op_code = OP_READ_BLOCK; // Set the appropriate op_code
     p->buffer = malloc(sizeof(t_buffer));
 
     uint32_t lf = strlen(file), lt = strlen(tag);
-    p->buffer->stream_size = sizeof(uint32_t)+lf + sizeof(uint32_t)+lt + sizeof(uint32_t);
+    p->buffer->stream_size = sizeof(uint32_t)+lf + sizeof(uint32_t)+lt + sizeof(uint32_t) + sizeof(uint32_t);
     p->buffer->stream = malloc(p->buffer->stream_size);
 
     uint32_t off=0;
@@ -447,6 +452,8 @@ int serialize_read_block (int sock, const char* file, const char* tag, uint32_t 
     memcpy(p->buffer->stream+off, &lt, sizeof(uint32_t)); off+=4;
     memcpy(p->buffer->stream+off, tag, lt); off+=lt;
     memcpy(p->buffer->stream+off, &block, sizeof(uint32_t));
+    off += sizeof(uint32_t);
+    memcpy(p->buffer->stream+off, &query_id, sizeof(uint32_t));
 
     if (send(sock, &p->op_code, sizeof(op_code_t), 0) == -1) return EXIT_FAILURE;
     if (send(sock, &p->buffer->stream_size, sizeof(uint32_t), 0) == -1) return EXIT_FAILURE;
@@ -456,14 +463,14 @@ int serialize_read_block (int sock, const char* file, const char* tag, uint32_t 
 }
 
 int serialize_write_block(int sock, const char* file, const char* tag, uint32_t block,
-                          const void* data, uint32_t size) {
+                          const void* data, uint32_t size, uint32_t query_id) {
     t_paquete* p = malloc(sizeof(t_paquete));
     p->op_code = OP_WRITE_BLOCK;
     p->buffer = malloc(sizeof(t_buffer));
 
     uint32_t lf=strlen(file), lt=strlen(tag);
     p->buffer->stream_size = sizeof(uint32_t)+lf + sizeof(uint32_t)+lt
-                           + sizeof(uint32_t) /*block*/ + sizeof(uint32_t) /*size*/ + size;
+                           + sizeof(uint32_t) /*block*/ + sizeof(uint32_t) /*size*/ + size + sizeof(uint32_t);
     p->buffer->stream = malloc(p->buffer->stream_size);
 
     uint32_t off=0;
@@ -472,6 +479,8 @@ int serialize_write_block(int sock, const char* file, const char* tag, uint32_t 
     memcpy(p->buffer->stream+off,&block,4); off+=4;
     memcpy(p->buffer->stream+off,&size,4);  off+=4;
     memcpy(p->buffer->stream+off,data,size);
+    off += size;
+    memcpy(p->buffer->stream+off, &query_id, sizeof(uint32_t));
 
     if (send(sock,&p->op_code,sizeof(op_code_t),0)==-1) return EXIT_FAILURE;
     if (send(sock,&p->buffer->stream_size,sizeof(uint32_t),0)==-1) return EXIT_FAILURE;

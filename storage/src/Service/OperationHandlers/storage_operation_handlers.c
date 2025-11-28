@@ -230,90 +230,124 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
         goto cleanup;
     }
 
-    bool require_copy = stat_buf.st_nlink > 2;
     free(block_path);
 
-    if (require_copy)
+    char *hash_viejo = NULL;
+    char *contenido_viejo = NULL;
+
+     if (stat_buf.st_nlink <= 1) {
+        // si no está compartido, igual leemos/guardamos hash por si queda que eliminar
+        contenido_viejo = leer_bloque_fisico(config->punto_montaje, bloque_fisico_actual, block_size, logger);
+        if (contenido_viejo) {
+            hash_viejo = calcular_hash_bloque(contenido_viejo, block_size, logger);
+        }
+    } else {
+        // si está compartido, también queremos el hash viejo para poder eliminarlo
+        contenido_viejo = leer_bloque_fisico(config->punto_montaje, bloque_fisico_actual, block_size, logger);
+        if (contenido_viejo) {
+            hash_viejo = calcular_hash_bloque(contenido_viejo, block_size, logger);
+        }
+    }
+    
+    int nuevo_bloque = procesar_bloque_con_deduplicacion(config->punto_montaje, instr.data,superblock->block_size, superblock->fs_size, logger,instr.query_id);
+        
+     if (nuevo_bloque == -1)
     {
-        int nuevo_bloque = buscar_bloque_libre(config->punto_montaje, superblock->fs_size, superblock->block_size, logger);
-        if (nuevo_bloque == -1)
-        {
-            log_error(logger, "No hay bloques disponibles para WRITE copy-on-write");
-            op_code = ESPACIO_INSUFICIENTE;
-             if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+        log_error(logger, "No se pudo procesar deduplicación para WRITE");
+        op_code = ESPACIO_INSUFICIENTE;
+        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0) {
             log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
-            return;
         }
-            destruir_metadata(metadata);
-            goto cleanup;
-        }
+        if (contenido_viejo) free(contenido_viejo);
+        if (hash_viejo) free(hash_viejo);
+        destruir_metadata(metadata);
+        goto cleanup;
+    }
 
-        if (!marcar_bloque_ocupado(config->punto_montaje, nuevo_bloque, superblock->fs_size, superblock->block_size, logger, instr.query_id))
+    if(nuevo_bloque == bloque_fisico_actual)
+    {
+        log_info(logger, "##%u - WRITE reusó bloque físico %d por deduplicación", instr.query_id, nuevo_bloque);
+    }
+    else
+    {
+        int bloque_fisico_hardLink = eliminar_hard_link_bloque(config->punto_montaje, instr.file_name,instr.file_tag,instr.logical_block,logger);
+    
+        if (bloque_fisico_hardLink == -1)
         {
-            destruir_metadata(metadata);
-            goto cleanup;
-        }
-
-        aplicar_retardo_acceso_bloque();
-        if (!escribir_bloque_fisico(config->punto_montaje, nuevo_bloque, instr.data, block_size, logger))
-        {
-            marcar_bloque_libre(config->punto_montaje, nuevo_bloque, superblock->fs_size, superblock->block_size, logger, instr.query_id);
-            destruir_metadata(metadata);
-            goto cleanup;
-        }
-
-        if (eliminar_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, instr.logical_block, logger) == -1)
-        {
-            marcar_bloque_libre(config->punto_montaje, nuevo_bloque, superblock->fs_size, superblock->block_size, logger, instr.query_id);
+            log_error(logger, "No se pudo eliminar hardlink viejo en WRITE");
+            if (contenido_viejo) free(contenido_viejo);
+            if (hash_viejo) free(hash_viejo);
             destruir_metadata(metadata);
             goto cleanup;
         }
 
         if (!crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, instr.logical_block, nuevo_bloque, logger, instr.query_id))
         {
-            marcar_bloque_libre(config->punto_montaje, nuevo_bloque, superblock->fs_size, superblock->block_size, logger, instr.query_id);
-            crear_hard_link_bloque(config->punto_montaje, instr.file_name, instr.file_tag, instr.logical_block, bloque_fisico_actual, logger,instr.query_id);
+            log_error(logger, "No se pudo crear hardlink al bloque deduplicado");
+            if (contenido_viejo) free(contenido_viejo);
+            if (hash_viejo) free(hash_viejo);
             destruir_metadata(metadata);
             goto cleanup;
         }
 
+         char *path_viejo = generar_path_bloque_fisico(config->punto_montaje, bloque_fisico_actual);
+        struct stat sb2;
+        if (path_viejo == NULL) {
+            log_warning(logger, "No se pudo generar path para bloque viejo %d", bloque_fisico_actual);
+        } else {
+            if (stat(path_viejo, &sb2) != 0) {
+                // stat falla => el archivo físico fue borrado (no quedan links)
+                if (hash_viejo) {
+                    eliminar_hash_del_indice(config->punto_montaje, hash_viejo, logger);
+                }
+                marcar_bloque_libre(config->punto_montaje, bloque_fisico_actual,
+                                    superblock->fs_size, superblock->block_size, logger, instr.query_id);
+            } else {
+                // existe: si ya no tiene otras referencias (<=1) => liberamos
+                if (sb2.st_nlink <= 1) {
+                    if (hash_viejo) {
+                        eliminar_hash_del_indice(config->punto_montaje, hash_viejo, logger);
+                    }
+                    marcar_bloque_libre(config->punto_montaje, bloque_fisico_actual,
+                                        superblock->fs_size, superblock->block_size, logger, instr.query_id);
+                }
+            }
+            free(path_viejo);
+        }
+
+        // 4) Actualizar metadata local y persistir
         metadata->blocks[instr.logical_block] = nuevo_bloque;
         if (!escribir_metadata(config->punto_montaje, instr.file_name, instr.file_tag, metadata, logger))
         {
             log_error(logger, "No se pudo actualizar metadata para %s:%s luego del WRITE", instr.file_name, instr.file_tag);
+            if (contenido_viejo) free(contenido_viejo);
+            if (hash_viejo) free(hash_viejo);
             destruir_metadata(metadata);
             goto cleanup;
         }
 
-        log_info(logger, "##%u - Bloque Físico Reservado - Número de Bloque: %d", instr.query_id, nuevo_bloque);
-        bloque_fisico_actual = nuevo_bloque;
-    }
-    else
-    {
-        aplicar_retardo_acceso_bloque();
-        if (!escribir_bloque_fisico(config->punto_montaje, bloque_fisico_actual, instr.data, block_size, logger))
-        {
-            destruir_metadata(metadata);
-            goto cleanup;
-        }
-    }
+        log_info(logger, "##%u - Bloque lógico %u ahora apunta a bloque físico %d (antes %d)",
+                 instr.query_id, instr.logical_block, nuevo_bloque, bloque_fisico_actual);
+    }   
+    if (contenido_viejo) free(contenido_viejo);
+    if (hash_viejo) free(hash_viejo);
 
     log_info(logger, "##%u - Bloque Lógico Escrito %s:%s - Número de Bloque: %u",
              instr.query_id, instr.file_name, instr.file_tag, instr.logical_block);
-    
+
     op_code = OPERACION_OK;
     if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
         log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
-        return;
     }
 
     destruir_metadata(metadata);
 
-cleanup:
+    cleanup:
     free(instr.file_name);
     free(instr.file_tag);
     free(instr.data);
 }
+
 
 void handle_read_file(t_worker_info *worker_info, t_log *logger)
 {
