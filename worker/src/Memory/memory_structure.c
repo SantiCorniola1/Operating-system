@@ -363,9 +363,10 @@ void mm_remove_all(uint32_t query_id, t_log* logger) {
     for (int i = 0; i < list_size(page_table); ++i) {
         page_entry_t* e = list_get(page_table, i);
         // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
-        if (e->present) {
+        if (e->present && e->frame >= 0) {
             log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
                      query_id, e->frame, e->id.file, e->id.tag);
+            release_frame((uint32_t)e->frame);
         }
         free(e->id.file); free(e->id.tag);
         free(e);
