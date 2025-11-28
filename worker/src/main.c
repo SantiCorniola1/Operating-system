@@ -13,17 +13,14 @@ op_code_t desalojo_code = DESALOJO;
 op_code_t ack_code = DISCONNECT_ACK;
 
 int main(int argc, char* argv[]) {
-    // Validar argumentos según consigna: ./bin/worker [archivo_config] [ID Worker]
-    // if (argc != 3) {
-    //     printf("Uso: %s [archivo_config] [ID Worker]\n", argv[0]);
-    //     return EXIT_FAILURE;
-    // }
+     //Validar argumentos según consigna: ./bin/worker [archivo_config] [ID Worker]
+     if (argc != 3) {
+         printf("Uso: %s [archivo_config] [ID Worker]\n", argv[0]);
+         return EXIT_FAILURE;
+     }
 
-    // char* config_path = argv[1];
-    // int worker_id = atoi(argv[2]);
-
-     char* config_path = "src/Config/worker.config";
-     int worker_id = 2;
+     char* config_path = argv[1];
+     int worker_id = atoi(argv[2]);
 
     // Crear logger
     char log_name[50];

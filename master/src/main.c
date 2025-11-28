@@ -16,7 +16,15 @@ static pthread_t aging_thread;
 int main(int argc, char* argv[]) {
 
     // Crear logger
-    t_log* logger = log_create("Master.log", "Master", 1, LOG_LEVEL_TRACE);
+
+     if (argc != 2) {
+         printf("Uso: %s [archivo_config] \n", argv[0]);
+         return EXIT_FAILURE;
+     }
+
+    char* config_path = argv[1];
+
+    t_log* logger = log_create("Master.log", "Master", 1, LOG_LEVEL_DEBUG);
     if (logger == NULL) {
         perror("Error al crear el logger");
         return EXIT_FAILURE;
@@ -30,7 +38,7 @@ int main(int argc, char* argv[]) {
 
     // Cargar configuración
 
-    t_master_config* config = leer_config_master("src/Config/master.config", logger);
+    t_master_config* config = leer_config_master(config_path, logger);
     if (config == NULL) {
         log_error(logger, "Error al cargar la configuración del master");
         log_destroy(logger);

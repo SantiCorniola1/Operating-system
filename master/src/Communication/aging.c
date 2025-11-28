@@ -35,9 +35,9 @@ void* aging_loop(void* arg) {
 
     while (*running) {
         // Dormir por el intervalo de aging (ms)
-        log_debug(logger, "Aging thread: durmiendo por %d ms", aging_ms);
+        //log_debug(logger, "Aging thread: durmiendo por %d ms", aging_ms);
         usleep((useconds_t)aging_ms * 1000);
-        log_debug(logger, "Aging thread: despertando para recalcular prioridades");
+        //log_debug(logger, "Aging thread: despertando para recalcular prioridades");
 
         if (!*running) break;
 
@@ -48,7 +48,7 @@ void* aging_loop(void* arg) {
         sem_post(&planificador_sem);
     }
 
-    log_debug(logger, "Aging thread finalizado");
+    //log_debug(logger, "Aging thread finalizado");
     return NULL;
 }
 
@@ -62,11 +62,11 @@ void calculate_new_priority(querys_conectadas_t* pcb, struct timespec actual_tim
         return;
     }
 
-    log_debug(logger, "Calculando nueva prioridad para PID %d con prioridad actual %d", pcb->pid, pcb->prioridad);
+    //log_debug(logger, "Calculando nueva prioridad para PID %d con prioridad actual %d", pcb->pid, pcb->prioridad);
     // Calcular diferencia en milisegundos entre actual_time y ready_last_ts
     double diff_ms = (actual_time.tv_sec - pcb->ready_last_ts.tv_sec) * 1000.0
                    + (actual_time.tv_nsec - pcb->ready_last_ts.tv_nsec) / 1e6;
-    log_debug(logger, "Tiempo en READY para PID %d: %.2f ms", pcb->pid, diff_ms);
+    //log_debug(logger, "Tiempo en READY para PID %d: %.2f ms", pcb->pid, diff_ms);
 
     if (diff_ms >= aging_time_ms) {
        

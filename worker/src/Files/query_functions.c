@@ -78,6 +78,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
         int mm_load_result = mm_get_or_load_page(instruction->param1, instruction->param2, s->logical_page, &pe, query_id, connections, logger);
         if (mm_load_result != EXIT_SUCCESS) 
         {
+            log_error(logger,"mm_load error");
             if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
             if (out) free(out);
             return mm_load_result; 
@@ -92,6 +93,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
 
         // retardo y copia
         if (memory_read((uint32_t)pe->frame, s->in_page_offset, s->length_in_this_page, (uint8_t*)out + written) != EXIT_SUCCESS) {
+            log_error(logger,"memory read error");
             if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
             if (out) free(out);
             return EXIT_FAILURE;

@@ -289,22 +289,23 @@ void handle_disconnection(int socket_conexion, t_log* logger) {
     // Primero, verificar si es un Worker
     workers_conectados_t* worker = find_worker_by_socket(socket_conexion);
     if (worker != NULL) {
-        log_debug(logger, "Desconexión de Worker ID %d en socket %d", worker->id, socket_conexion);
+        log_info(logger, "Desconexión de Worker ID %d en socket %d", worker->id, socket_conexion);
+        
         querys_conectadas_t* query = worker->assigned_query != -1 ? find_query_by_pid(worker->assigned_query) : NULL;
         if (query != NULL) {
             // La query estaba en ejecución, moverla a EXIT
+             log_info(logger,"Desconexión de Worker: “## Se desconecta el Worker <%i> - Se finaliza la Query <%i> - Cantidad total de Workers: <%i> ”",
+                 worker->id, worker->assigned_query, count_workers());
+            send_exit_notifications("DESCONEXION DE WORKER", query->query_socket, logger);
             remove_from_EXEC_list_by_pid(query->pid, logger);
             add_to_exit_queue(query, logger);
-            int socket_proceso = query->query_socket;
-            send_exit_notifications("DESCONEXION DE WORKER", socket_proceso, logger);
-            disconect_query_control(socket_proceso,socket_conexion, logger); 
+            disconect_query_control2(query->query_socket,socket_conexion, logger); 
             log_info(logger, "Desalojo de Query en Worker: “## Se desaloja la Query <%i> (%i) del Worker <%i> - Motivo: <DESCONEXION>", query->pid,query->prioridad,worker->id);
         }
         
         
         remove_worker_by_socket(socket_conexion);
-        log_info(logger,"Desconexión de Worker: “## Se desconecta el Worker <%i> - Se finaliza la Query <%i> - Cantidad total de Workers: <%i> ”",
-                 worker->id, worker->assigned_query, count_workers());
+       
         print_workers_list(logger);
         return;
     }
@@ -339,7 +340,7 @@ void send_exit_notifications(char* mensaje,int socket ,t_log* logger) {
 }
 
 
-void disconect_query_control(int socket_query,int socket_worker, t_log* logger) {
+void disconect_query_control(int socket_query,int socket_worker, t_log* logger) { // ESTO PUEDE DAR ERROES
     querys_conectadas_t* query = find_query_by_socket(socket_query);
     log_debug(logger, "ENTRA POR DISCONECT QUERY CONTROL 1 %d", socket_query);
     if (query != NULL) {

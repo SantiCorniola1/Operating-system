@@ -9,6 +9,14 @@
 
 int main(int argc, char *argv[])
 {
+      if (argc != 2) {
+         printf("Uso: %s [archivo_config] \n", argv[0]);
+         return EXIT_FAILURE;
+     }
+
+    char* config_path = argv[1];
+
+
     // Crear logger
     t_log *logger = log_create("Storage.log", "Storage", 1, LOG_LEVEL_TRACE);
     if (logger == NULL)
@@ -20,7 +28,7 @@ int main(int argc, char *argv[])
     log_info(logger, "Iniciando módulo Storage");
 
     // Cargar configuración
-    t_storage_config *config = leer_config_storage("src/Config/storage.config", logger);
+    t_storage_config *config = leer_config_storage(config_path, logger);
     if (config == NULL)
     {
         log_error(logger, "Error al cargar la configuración del storage");
@@ -31,7 +39,7 @@ int main(int argc, char *argv[])
 
       // Crear superblock con valores por defecto (o verifica que existe)
         
-    if ( leer_config_fs("src/Config/superblock.config",logger) == NULL)
+    if ( leer_config_fs("../src/Config/superblock.config",logger) == NULL)
     {
         log_error(logger, "Error al cargar la configuración del storage");
         log_destroy(logger);

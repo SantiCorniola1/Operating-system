@@ -710,7 +710,6 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
         
                 log_info(logger, "##%u - Commit de File:Tag %s:%s", instr.query_id, instr.file_name, instr.file_tag);
                 result = OPERACION_OK;
-                printf("======>LLEGUE A OPERACION_OK");    
                 goto response;    
             }
             else
@@ -724,12 +723,10 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
 
 response:
 
-    printf("result quedo en %d",result);
     if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de COMMIT al worker %d", worker_info->worker_id);
     }
-    printf("despues del send mandé el codigo %d",result);
     free(instr.file_name);
     free(instr.file_tag);
 }
@@ -805,7 +802,7 @@ void handle_delete_file(t_worker_info *worker_info, t_log *logger)
     {
         char *file_tag_path = generar_path_file_tag(config->punto_montaje, instr.file_name, instr.file_tag);
         char *logical_blocks_path = string_from_format("%s/%s", file_tag_path, LOGICAL_BLOCKS_DIR);
-        char *metadata_path = string_from_format("%s/%s", file_tag_path, METADATA_FILE);
+        char *metadata_path = string_from_format("../%s/%s", file_tag_path, METADATA_FILE);
 
         remove(metadata_path);
         rmdir(logical_blocks_path);

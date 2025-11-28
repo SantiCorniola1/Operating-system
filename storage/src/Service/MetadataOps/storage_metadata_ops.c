@@ -166,7 +166,7 @@ bool actualizar_tamanio_metadata(char *punto_montaje, char *nombre_file, char *n
     char nuevo_tam_str[20];
     sprintf(nuevo_tam_str, "%d", nuevo_tamanio_bytes);
 
-    config_set_value(config, "TAMANIO", nuevo_tam_str);
+    config_set_value(config, "TAMAÑO", nuevo_tam_str);
     config_save(config);
 
     config_destroy(config);
