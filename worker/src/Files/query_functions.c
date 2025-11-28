@@ -97,10 +97,6 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
             return EXIT_FAILURE;
         }
 
-        // log acceso físico (opcional/DEBUG) y avance
-        log_info(logger, "## Query %d: Acción: LEER - Dirección Física: frame=%d+%u - Valor: <bin:%u bytes>",
-                 query_id, pe->frame, s->in_page_offset, s->length_in_this_page); // :contentReference[oaicite:13]{index=13}
-
         written += s->length_in_this_page;
     }
 

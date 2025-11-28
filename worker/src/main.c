@@ -155,7 +155,8 @@ int main(int argc, char* argv[]) {
                                     // Hacemos FLUSH y borramos la memoria
                     if (mm_flush_all(connections, logger) != EXIT_SUCCESS) {
                         log_error(logger, "Error al hacer FLUSH antes de devolver la query al Master");
-                        return EXIT_FAILURE;
+                        set_connections_status(0);
+                        break;
                     }
                     // Log Obligatorio: Desalojo de Query: “## Query <QUERY_ID>: Desalojada por pedido del Master”
                     log_info(logger, "## Query %d: Desalojada por pedido del Master", query_request->query_id);
@@ -166,12 +167,11 @@ int main(int argc, char* argv[]) {
                     log_error(logger, "Error al serializar query para el Master en Worker %d", worker_id);
                     set_connections_status(0);
                 }
-                mm_memory_reset_space(query_request->query_id, logger);
                 break;
             }
         }
-        
-        
+        log_debug(logger, "Borrando páginas de la query de la memoria");
+        mm_remove_all(query_request->query_id, logger);     
     }
 
     // Limpiar recursos

@@ -54,9 +54,9 @@ int    mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_p
                                   t_worker_connections* connections, t_log* logger);
 int    mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* connections, t_log* logger);
 int   mm_flush_all(t_worker_connections* connections, t_log* logger);
-void   mm_remove_all(void); // útil en shutdown
+void   mm_remove_all(uint32_t query_id, t_log* logger); // útil en shutdown
 
-void   mm_memory_reset_space(uint32_t query_id, t_log* logger);
+// void   mm_memory_reset_space(uint32_t query_id, t_log* logger);
 
 // Helpers de dirección lógica
 typedef struct {

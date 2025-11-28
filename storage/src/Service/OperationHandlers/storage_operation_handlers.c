@@ -360,7 +360,7 @@ void handle_read_file(t_worker_info *worker_info, t_log *logger)
             log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
             return;
         }
-        goto send_response;
+        goto cleanup;
     }
 
     {

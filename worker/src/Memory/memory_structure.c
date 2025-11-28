@@ -274,7 +274,7 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
                  e->id.file, e->id.tag, e->id.page);
         frame = v->frame;
 
-      
+        v->frame = -1;     
         v->present = false;
         v->use = false;
         v->last_use_ts = 0;
@@ -358,10 +358,15 @@ int mm_flush_all(t_worker_connections* connections, t_log* logger) {
     return EXIT_SUCCESS;
 }
 
-void mm_remove_all(void) {
+void mm_remove_all(uint32_t query_id, t_log* logger) {
     if (!page_table) return;
     for (int i = 0; i < list_size(page_table); ++i) {
         page_entry_t* e = list_get(page_table, i);
+        // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
+        if (e->present) {
+            log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
+                     query_id, e->frame, e->id.file, e->id.tag);
+        }
         free(e->id.file); free(e->id.tag);
         free(e);
     }
@@ -369,29 +374,29 @@ void mm_remove_all(void) {
     page_table = NULL;
 }
 
-void mm_memory_reset_space(uint32_t query_id, t_log* logger) {
-    if (!memory_space) return;
+// void mm_memory_reset_space(uint32_t query_id, t_log* logger) {
+//     if (!memory_space) return;
 
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    memset(memory_space->memory_space, 0, memory_space->total_size);
-    memset(memory_space->frame_bitmap, 0, memory_space->frame_count * sizeof(bool));
-    pthread_mutex_unlock(&memory_space->memory_mutex);
+//     pthread_mutex_lock(&memory_space->memory_mutex);
+//     memset(memory_space->memory_space, 0, memory_space->total_size);
+//     memset(memory_space->frame_bitmap, 0, memory_space->frame_count * sizeof(bool));
+//     pthread_mutex_unlock(&memory_space->memory_mutex);
 
-    if (!page_table) return;
-    for (int i = 0; i < list_size(page_table); ++i) {
-        page_entry_t* e = list_get(page_table, i);
-        // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
-        log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
-                 query_id, e->frame, e->id.file, e->id.tag);
+//     if (!page_table) return;
+//     for (int i = 0; i < list_size(page_table); ++i) {
+//         page_entry_t* e = list_get(page_table, i);
+//         // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
+//         log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
+//                  query_id, e->frame, e->id.file, e->id.tag);
                  
        
-        e->present = false;
-        e->modified = false;
-        e->use = false;
-        e->last_use_ts = 0;
+//         e->present = false;
+//         e->modified = false;
+//         e->use = false;
+//         e->last_use_ts = 0;
 
-    }
-}
+//     }
+// }
 
 // --- slicing por páginas ---
 t_list* split_in_pages(uint32_t base, uint32_t size) {
