@@ -4,6 +4,7 @@
 #include "Include/worker_main.h"
 #include "Include/worker_config.h"
 #include <commons/collections/dictionary.h>
+#include "Include/Files/query_functions.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <pthread.h>
@@ -44,15 +45,18 @@ void  release_frame(uint32_t frame_index);
 void* memory_frame_ptr(uint32_t frame_index);
 
 // Accesos con retardo
-int memory_read (uint32_t frame_index, uint32_t offset, uint32_t length, void* buffer);
-int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32_t length);
+int memory_read (uint32_t frame_index, uint32_t offset, uint32_t length, void* buffer, uint32_t query_id, t_log* logger);
+int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32_t length, uint32_t query_id, t_log* logger);
 
 // Capa de paginación a demanda
 void   mm_set_algorithm_clockm(bool enabled);
-page_entry_t* mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page,
-                                  int socket_storage, t_log* logger);
-int    mm_flush_file_tag(const char* file, const char* tag, int socket_storage, t_log* logger);
-void   mm_remove_all(void); // útil en shutdown
+int    mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page, page_entry_t** output, uint32_t query_id,
+                                  t_worker_connections* connections, t_log* logger);
+int    mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* connections, uint32_t query_id, t_log* logger);
+int   mm_flush_all(t_worker_connections* connections, uint32_t query_id, t_log* logger);
+void   mm_remove_all(uint32_t query_id, t_log* logger); // útil en shutdown
+
+// void   mm_memory_reset_space(uint32_t query_id, t_log* logger);
 
 // Helpers de dirección lógica
 typedef struct {

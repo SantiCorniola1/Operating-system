@@ -6,18 +6,15 @@
 
 int main(int argc, char* argv[]) {
     // Validar argumentos según consigna: ./bin/query [archivo_config] [archivo_query] [prioridad]
-    // if (argc != 4) {
-    //     printf("Uso: %s [archivo_config] [archivo_query] [prioridad]\n", argv[0]);
-    //     return EXIT_FAILURE;
-    // }
+     if (argc != 4) {
+         printf("Uso: %s [archivo_config] [archivo_query] [prioridad]\n", argv[0]);
+         return EXIT_FAILURE;
+     }
 
-//    char* config_path = argv[1];
-//    char* query_name = argv[2];
-//    int prioridad = atoi(argv[3]);
+    char* config_path = argv[1];
+    char* query_name = argv[2];
+    int prioridad = atoi(argv[3]);
 
-    char* config_path = "src/Config/query_control.config";
-    char* query_name = "src/Config/query/query_example.txt";
-    int prioridad = 100;
 
     // Validar prioridad
     if (prioridad < 0) {
@@ -26,14 +23,14 @@ int main(int argc, char* argv[]) {
     }
 
     // Crear logger
-    t_log* logger = log_create("Query_Control.log", "Query_Control", 1, LOG_LEVEL_TRACE);
+    t_log* logger = log_create("Query_Control.log", "Query_Control", 1, LOG_LEVEL_INFO);
     if (logger == NULL) {
         perror("Error al crear el logger");
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Iniciando Query Control");
-    log_info(logger, "Query: %s, Prioridad: %d", query_name, prioridad);
+    log_debug(logger, "Iniciando Query Control");
+    log_debug(logger, "Query: %s, Prioridad: %d", query_name, prioridad);
 
     // Cargar configuración
     t_query_control_config* config = leer_config_query_control(config_path, logger);
@@ -68,12 +65,12 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Query enviada exitosamente, esperando respuestas del Master...");
+    log_debug(logger, "Query enviada exitosamente, esperando respuestas del Master...");
 
     // Esperar mensajes del Master
     query_control_wait_for_messages(connection);
 
-    log_info(logger, "Query Control finalizando");
+    log_debug(logger, "Query Control finalizando");
 
     // Limpiar recursos
     query_control_close_connection(connection);

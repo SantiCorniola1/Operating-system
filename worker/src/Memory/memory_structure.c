@@ -3,6 +3,7 @@
 #include <commons/collections/list.h>
 #include <commons/string.h>
 #include <string.h>
+#include "Include/Files/query_functions.h"
 
 
 real_memory_space_t* memory_space; 
@@ -112,7 +113,7 @@ void* memory_frame_ptr(uint32_t frame_index) {
     return (uint8_t*)memory_space->memory_space + frame_index * memory_space->page_size;
 }
 
-int memory_read(uint32_t frame_index, uint32_t offset, uint32_t length, void* buffer) {
+int memory_read(uint32_t frame_index, uint32_t offset, uint32_t length, void* buffer, uint32_t query_id, t_log* logger) {
     if (memory_space == NULL || buffer == NULL || validate_access(frame_index, offset, length) != 0) {
         return EXIT_FAILURE;
     }
@@ -121,10 +122,14 @@ int memory_read(uint32_t frame_index, uint32_t offset, uint32_t length, void* bu
     pthread_mutex_lock(&memory_space->memory_mutex);
     memcpy(buffer, (uint8_t*)memory_space->memory_space + frame_index * memory_space->page_size + offset, length);
     pthread_mutex_unlock(&memory_space->memory_mutex);
+
+    // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
+    log_info(logger, "## Query %d: - Acción: LEER - Dirección Física: %d - Valor: %s", query_id, frame_index * memory_space->page_size + offset, (char*)buffer);
+
     return EXIT_SUCCESS;
 }
 
-int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32_t length) {
+int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32_t length, uint32_t query_id, t_log* logger) {
     if (memory_space == NULL || data == NULL || validate_access(frame_index, offset, length) != 0) {
         return EXIT_FAILURE;
     }
@@ -133,6 +138,8 @@ int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32
     pthread_mutex_lock(&memory_space->memory_mutex);
     memcpy((uint8_t*)memory_space->memory_space + frame_index * memory_space->page_size + offset, data, length);
     pthread_mutex_unlock(&memory_space->memory_mutex);
+    // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
+    log_info(logger, "## Query %d: - Acción: ESCRIBIR - Dirección Física: %d - Valor: %s", query_id, frame_index * memory_space->page_size + offset, (char*)data);
     return EXIT_SUCCESS;
 }
 
@@ -226,21 +233,27 @@ static int victim_clockm_index(void) {
 }
 
 // --- escribir víctima sucia a Storage (bloque lógico -> físico en Storage) ---
-static int writeback(page_entry_t* e, int socket_storage, t_log* logger) {
+static int writeback(page_entry_t* e, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
     void* src = memory_frame_ptr((uint32_t)e->frame);
     if (!src) return EXIT_FAILURE;
 
-    if (serialize_write_block(socket_storage, e->id.file, e->id.tag, e->id.page,
-                              src, memory_space->page_size) != EXIT_SUCCESS) {
+    if (serialize_write_block(connections->socket_storage, e->id.file, e->id.tag, e->id.page,
+                              src, memory_space->page_size, query_id) != EXIT_SUCCESS) {
         log_error(logger, "Writeback falló %s:%s page=%u", e->id.file, e->id.tag, e->id.page);
         return EXIT_FAILURE;
     }
+
+    int storage_response = recieve_response_from_storage(connections, logger);
+    if (storage_response != EXIT_SUCCESS) {
+        return storage_response;
+    }
+
     e->modified = false;
     return EXIT_SUCCESS;
 }
 
 // --- cargar página desde Storage a un marco ---
-static int load_from_storage(page_entry_t* e, int socket_storage, t_log* logger) {
+static int load_from_storage(page_entry_t* e, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
     int frame = reserve_frame();
     if (frame < 0) {
         // seleccionar víctima global
@@ -248,28 +261,48 @@ static int load_from_storage(page_entry_t* e, int socket_storage, t_log* logger)
         if (victim_idx < 0) return EXIT_FAILURE;
         page_entry_t* v = list_get(page_table, victim_idx);
 
-
-        if (v->modified && writeback(v, socket_storage, logger) != EXIT_SUCCESS) {
-            return EXIT_FAILURE;
+        int writeback_result = EXIT_SUCCESS;
+        if (v->modified) {
+            writeback_result = writeback(v, connections, query_id, logger);
+            if (writeback_result != EXIT_SUCCESS) {
+                return writeback_result;
+            }
         }
 
+        // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
+        log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
+                 query_id, v->frame, v->id.file, v->id.tag);
+
+        // Log Obligatorio: “## Query <QUERY_ID>: Se reemplaza la página <File1:Tag1>/<NUM_PAG1> por la <File2:Tag2><NUM_PAG2>”
+        log_info(logger, "## Query %d: Se reemplaza la página %s:%s/%u por la %s:%s/%u",
+                 query_id,
+                 v->id.file, v->id.tag, v->id.page,
+                 e->id.file, e->id.tag, e->id.page);
         frame = v->frame;
-        v->frame = -1;
+
+        v->frame = -1;     
         v->present = false;
         v->use = false;
         v->last_use_ts = 0;
-        // (opcional) next_tick(); // si querés “marcar” el evento de reemplazo
+        
     }
 
     // pedir bloque lógico al Storage
     void* dest = memory_frame_ptr((uint32_t)frame);
     if (!dest) return EXIT_FAILURE;
 
-    if (serialize_read_block(socket_storage, e->id.file, e->id.tag, e->id.page) != EXIT_SUCCESS) {
+    log_debug(logger, "Cargando página %s:%s page=%u en frame %d", e->id.file, e->id.tag, e->id.page, frame);
+
+    if (serialize_read_block(connections->socket_storage, e->id.file, e->id.tag, e->id.page, query_id) != EXIT_SUCCESS) {
         return EXIT_FAILURE;
     }
+
+    int storage_response = recieve_response_from_storage(connections, logger);
+    if (storage_response != EXIT_SUCCESS) return storage_response;
+    
+
     // Recibir el bloque (page_size bytes)
-    if (recv_block_exact(socket_storage, dest, memory_space->page_size) != EXIT_SUCCESS) {
+    if (recv_block_exact(connections->socket_storage, dest, memory_space->page_size) != EXIT_SUCCESS) {
         return EXIT_FAILURE;
     }
 
@@ -279,45 +312,102 @@ static int load_from_storage(page_entry_t* e, int socket_storage, t_log* logger)
     e->modified = false;
     e->last_use_ts = next_tick();
 
+    // Log Obligatorio: “Query <QUERY_ID>: - Memoria Add - File: <FILE> - Tag: <TAG> - Pagina: <NUMERO_PAGINA> - Marco: <NUMERO_MARCO>”
+    log_info(logger, "## Query %d: - Memoria Add - File: %s - Tag: %s - Pagina: %u - Marco: %d",
+             query_id, e->id.file, e->id.tag, e->id.page, frame);
+
+    // Log Obligatorio: “Query <QUERY_ID>: Se asigna el Marco: <NUMERO_MARCO> a la Página: <NUMERO_PAGINA> perteneciente al - File: <FILE> - Tag: <TAG>”
+    log_info(logger, "## Query %d: Se asigna el Marco: %d a la Página: %u perteneciente al - File: %s - Tag: %s",
+             query_id, frame, e->id.page, e->id.file, e->id.tag);
+
     return EXIT_SUCCESS;
 }
 
 void mm_set_algorithm_clockm(bool enabled) { use_clockm = enabled; }
 
-page_entry_t* mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page,
-                                  int socket_storage, t_log* logger)
+int mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page, page_entry_t** output, uint32_t query_id,
+                                  t_worker_connections* connections, t_log* logger)
 {
     if (!page_table) page_table = list_create();
     page_entry_t* e = ensure_entry(file, tag, logical_page);
     if (!e->present) {
-        if (load_from_storage(e, socket_storage, logger) != EXIT_SUCCESS) return NULL;
+        // Log Obligatorio: “Query <QUERY_ID>: - Memoria Miss - File: <FILE> - Tag: <TAG> - Pagina: <NUMERO_PAGINA>”
+        log_info(logger, "## Query %d: - Memoria Miss - File: %s - Tag: %s - Pagina: %u",
+                 query_id, e->id.file, e->id.tag, e->id.page);
+
+        int load_result = load_from_storage(e, connections, query_id, logger);
+        if (load_result != EXIT_SUCCESS) return load_result;
     }
     e->use = true;
     e->last_use_ts = next_tick(); //
-    return e;
+    *output = e;
+    return EXIT_SUCCESS;
 }
 
-int mm_flush_file_tag(const char* file, const char* tag, int socket_storage, t_log* logger) {
+int mm_flush_file_tag(const char* file, const char* tag, t_worker_connections* connections, uint32_t query_id, t_log* logger) {
     if (!page_table) return EXIT_SUCCESS;
     for (int i = 0; i < list_size(page_table); ++i) {
         page_entry_t* e = list_get(page_table, i);
         if (!strcmp(e->id.file, file) && !strcmp(e->id.tag, tag) && e->present && e->modified) {
-            if (writeback(e, socket_storage, logger) != EXIT_SUCCESS) return EXIT_FAILURE;
+            int writeback_result = writeback(e, connections, query_id, logger);
+            if (writeback_result != EXIT_SUCCESS) return writeback_result;
         }
     }
     return EXIT_SUCCESS;
 }
 
-void mm_remove_all(void) {
+int mm_flush_all(t_worker_connections* connections, uint32_t query_id, t_log* logger) {
+    if (!page_table) return EXIT_SUCCESS;
+    for (int i = 0; i < list_size(page_table); ++i) {
+        page_entry_t* e = list_get(page_table, i);
+        if (e->present && e->modified) {
+            int writeback_result = writeback(e, connections, query_id, logger);
+            if (writeback_result != EXIT_SUCCESS) return writeback_result;
+        }
+    }
+    return EXIT_SUCCESS;
+}
+
+void mm_remove_all(uint32_t query_id, t_log* logger) {
     if (!page_table) return;
     for (int i = 0; i < list_size(page_table); ++i) {
         page_entry_t* e = list_get(page_table, i);
+        // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
+        if (e->present && e->frame >= 0) {
+            log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
+                     query_id, e->frame, e->id.file, e->id.tag);
+            release_frame((uint32_t)e->frame);
+        }
         free(e->id.file); free(e->id.tag);
         free(e);
     }
     list_destroy(page_table);
     page_table = NULL;
 }
+
+// void mm_memory_reset_space(uint32_t query_id, t_log* logger) {
+//     if (!memory_space) return;
+
+//     pthread_mutex_lock(&memory_space->memory_mutex);
+//     memset(memory_space->memory_space, 0, memory_space->total_size);
+//     memset(memory_space->frame_bitmap, 0, memory_space->frame_count * sizeof(bool));
+//     pthread_mutex_unlock(&memory_space->memory_mutex);
+
+//     if (!page_table) return;
+//     for (int i = 0; i < list_size(page_table); ++i) {
+//         page_entry_t* e = list_get(page_table, i);
+//         // log Obligatorio: “Query <QUERY_ID>: Se libera el Marco: <NUMERO_MARCO> perteneciente al - File: <FILE> - Tag: <TAG>”.
+//         log_info(logger, "## Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
+//                  query_id, e->frame, e->id.file, e->id.tag);
+                 
+       
+//         e->present = false;
+//         e->modified = false;
+//         e->use = false;
+//         e->last_use_ts = 0;
+
+//     }
+// }
 
 // --- slicing por páginas ---
 t_list* split_in_pages(uint32_t base, uint32_t size) {

@@ -1,5 +1,10 @@
 #include "../Include/storage_config.h"
 
+t_storage_config* config;
+
+t_superblock *superblock;
+
+
 t_storage_config* leer_config_storage(char* config_path, t_log* logger) {
     t_config* config_file = config_create(config_path);
 
@@ -8,7 +13,7 @@ t_storage_config* leer_config_storage(char* config_path, t_log* logger) {
         return NULL;
     }
 
-    t_storage_config* config = malloc(sizeof(t_storage_config));
+    config = malloc(sizeof(t_storage_config));
     if (config == NULL) {
         log_error(logger, "Error al asignar memoria para la configuración");
         config_destroy(config_file);
@@ -86,7 +91,7 @@ t_storage_config* leer_config_storage(char* config_path, t_log* logger) {
         config_destroy(config_file);
         return NULL;
     }
-
+    
     // Leer nivel de log
     if (config_has_property(config_file, "LOG_LEVEL")) {
         char* log_level_temp = config_get_string_value(config_file, "LOG_LEVEL");
@@ -112,6 +117,49 @@ t_storage_config* leer_config_storage(char* config_path, t_log* logger) {
     return config;
 }
 
+t_superblock* leer_config_fs(char* config_path, t_log* logger) {
+    t_config* config_file = config_create(config_path);
+
+    if (config_file == NULL) {
+        log_error(logger, "No se pudo leer el archivo de configuración FS en: %s", config_path);
+        return NULL;
+    }
+
+    t_superblock* config = malloc(sizeof(t_superblock));
+    if (config == NULL) {
+        log_error(logger, "Error al asignar memoria para configuración FS");
+        config_destroy(config_file);
+        return NULL;
+    }
+
+    // Leer FS_SIZE
+    if (config_has_property(config_file, "FS_SIZE")) {
+        config->fs_size = config_get_int_value(config_file, "FS_SIZE");
+        log_debug(logger, "FS_SIZE configurado: %d", config->fs_size);
+    } else {
+        log_error(logger, "No se encontró FS_SIZE en el archivo de configuración FS");
+        free(config);
+        config_destroy(config_file);
+        return NULL;
+    }
+
+    // Leer BLOCK_SIZE
+    if (config_has_property(config_file, "BLOCK_SIZE")) {
+        config->block_size = config_get_int_value(config_file, "BLOCK_SIZE");
+        log_debug(logger, "BLOCK_SIZE configurado: %d", config->block_size);
+    } else {
+        log_error(logger, "No se encontró BLOCK_SIZE en el archivo de configuración FS");
+        free(config);
+        config_destroy(config_file);
+        return NULL;
+    }
+
+    config_destroy(config_file);
+    superblock=config;
+    return config;
+}
+
+
 void destruir_config_storage(t_storage_config* config) {
     if (config != NULL) {
         if (config->puerto_escucha != NULL) {
@@ -125,4 +173,31 @@ void destruir_config_storage(t_storage_config* config) {
         }
         free(config);
     }
+}
+
+
+
+char* get_puerto_escucha()
+{
+    return config->puerto_escucha;
+}
+
+bool get_fresh_start() {
+    return config->fresh_start;
+}
+
+char* get_punto_montaje() {
+    return config->punto_montaje;
+}
+
+int get_retardo_operacion() {
+    return config->retardo_operacion;
+}
+
+int get_retardo_acceso_bloque() {
+    return config->retardo_acceso_bloque;
+}
+
+char* get_log_level() {
+    return config->log_level;
 }

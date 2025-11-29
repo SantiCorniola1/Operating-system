@@ -1,4 +1,5 @@
 #include "../Include/planificador.h"
+#include <sys/socket.h>
 
 
 
@@ -83,7 +84,7 @@ void destroy_state_queues_and_mutexes(t_log *logger)
 
 void add_to_exit_queue(querys_conectadas_t *pcb, t_log *logger)
 {
-
+    pcb->socket_worker_asociado = -1; // Desasociar del worker
     pthread_mutex_lock(&mutex_exit);
     queue_push(EXIT_queue, pcb);
     pthread_mutex_unlock(&mutex_exit);
@@ -94,6 +95,7 @@ void add_to_exit_queue(querys_conectadas_t *pcb, t_log *logger)
 
 void add_to_READY_list(querys_conectadas_t *pcb,t_log *logger)
 {
+    pcb->socket_worker_asociado = -1;
     pthread_mutex_lock(&mutex_ready);
     list_add(READY_list, pcb);
     clock_gettime(CLOCK_MONOTONIC, &pcb->ready_last_ts);
@@ -105,6 +107,7 @@ void add_to_READY_list(querys_conectadas_t *pcb,t_log *logger)
 
 void add_to_READY_list_without_post(querys_conectadas_t *pcb,t_log *logger)
 {
+    pcb->socket_worker_asociado = -1;
     pthread_mutex_lock(&mutex_ready);
     list_add(READY_list, pcb);
     pthread_mutex_unlock(&mutex_ready);
@@ -192,6 +195,7 @@ querys_conectadas_t* find_query_in_exec_list(int pid, t_log* logger) {
 }
 
 void recalculate_priorities_in_ready(int aging_time, t_log* logger) {
+    pthread_mutex_lock(&mutex_ready);
     log_debug(logger, "ARRANCO Recalculando prioridades en READY con aging_time %d ms", aging_time);
     struct timespec current_time;
     clock_gettime(CLOCK_MONOTONIC, &current_time);
@@ -201,6 +205,7 @@ void recalculate_priorities_in_ready(int aging_time, t_log* logger) {
             calculate_new_priority(pcb, current_time, aging_time, logger);
         }
     }
+     pthread_mutex_unlock(&mutex_ready);
 }
 
 
@@ -218,15 +223,38 @@ static querys_conectadas_t* get_next_process_fifo(t_log *logger) {
     return pcb;
 }
 
-static querys_conectadas_t* get_next_process_priority(int aging_time, t_log *logger) {
+static querys_conectadas_t* get_next_process_priority(int aging_time, t_log *logger) { 
+    // Primero verificamos si hay elementos en READY
     pthread_mutex_lock(&mutex_ready);
-    pthread_mutex_lock(&mutex_exec);
-    
     if (list_is_empty(READY_list)) {
         pthread_mutex_unlock(&mutex_ready);
-        pthread_mutex_unlock(&mutex_exec);
         return NULL;
     }
+
+    // Si existe al menos un worker libre, devolvemos el proceso de READY con mayor prioridad
+    workers_conectados_t* free_worker = find_available_worker();
+    if (free_worker != NULL) {
+        // Seleccionar el de mayor prioridad en READY
+        int highest_priority_index = 0;
+        querys_conectadas_t* highest_priority_ready = list_get(READY_list, 0);
+        for (int i = 1; i < list_size(READY_list); i++) {
+            querys_conectadas_t* pcb = list_get(READY_list, i);
+            if (pcb->prioridad < highest_priority_ready->prioridad) {
+                highest_priority_ready = pcb;
+                highest_priority_index = i;
+            }
+        }
+
+        querys_conectadas_t* selected_pcb = list_get(READY_list, highest_priority_index);
+        log_debug(logger, "PRIORIDADES: Worker libre encontrado (socket %d). Seleccionado proceso de READY PID %d con prioridad %d", 
+                  free_worker->socket, selected_pcb->pid, selected_pcb->prioridad);
+
+        pthread_mutex_unlock(&mutex_ready);
+        return selected_pcb;
+    }
+
+    // No hay worker libre: proceder como antes comparando con EXEC
+    pthread_mutex_lock(&mutex_exec);
 
     // Primero encontramos el proceso con mayor prioridad en EXEC
     querys_conectadas_t* highest_priority_exec = NULL;
@@ -234,15 +262,15 @@ static querys_conectadas_t* get_next_process_priority(int aging_time, t_log *log
         highest_priority_exec = list_get(EXEC_list, 0);
         for (int i = 1; i < list_size(EXEC_list); i++) {
             querys_conectadas_t* pcb = list_get(EXEC_list, i);
-            if (pcb->prioridad < highest_priority_exec->prioridad) {
+            if (pcb->prioridad > highest_priority_exec->prioridad) {
                 highest_priority_exec = pcb;
             }
         }
-        log_debug(logger, "PRIORIDADES: Mayor prioridad en EXEC - PID %d con prioridad %d", 
+        log_debug(logger, "PRIORIDADES: Menor prioridad en EXEC - PID %d con prioridad %d", 
                  highest_priority_exec->pid, highest_priority_exec->prioridad);
     }
 
-    // Ahora buscamos el proceso con mayor prioridad en READY
+    // Ahora buscamos el proceso con mayor prioridad en READY (ya sabemos que no está vacío)
     int highest_priority_index = 0;
     querys_conectadas_t* highest_priority_ready = list_get(READY_list, 0);
     for (int i = 1; i < list_size(READY_list); i++) {
@@ -273,7 +301,7 @@ static querys_conectadas_t* get_next_process_priority(int aging_time, t_log *log
 }
 
 // Función para verificar si una query puede ser ejecutada
-static bool can_execute_query(querys_conectadas_t* query, const char* algoritmo, t_log* logger) {
+static bool can_execute_query(querys_conectadas_t* query, char* algoritmo, t_log* logger) {
     if (query == NULL) {
         log_error(logger, "Query NULL en can_execute_query");
         return false;
@@ -290,77 +318,157 @@ static bool can_execute_query(querys_conectadas_t* query, const char* algoritmo,
     } 
     // Para PRIORIDADES
     else if (strcmp(algoritmo, "PRIORIDADES") == 0) {
+        log_debug(logger, "Verificando si se puede ejecutar la query PID %d con algoritmo PRIORIDADES", query->pid);
         // Verificar si el proceso ya está siendo ejecutado
-        if (is_query_being_executed(query, logger)) {
+
+        if (is_query_in_exec_list(query->pid)) {
             return false;
         }
+        log_debug(logger, "La query PID %d no está siendo ejecutada actualmente", query->pid);
 
-        // Buscar worker con query de menor prioridad para desalojo
-        workers_conectados_t* worker_to_preempt = find_worker_with_lowest_priority_query(query, logger);
+        workers_conectados_t* available_worker = find_available_worker();
+        log_debug(logger, "Buscando worker disponible para ejecutar la query PID %d", query->pid);
 
-        if (worker_to_preempt) {
-            log_info(logger, "Iniciando desalojo en worker %d para ejecutar PID %d con mayor prioridad",
-                     worker_to_preempt->socket, query->pid);
+        if (available_worker != NULL) {
+            log_debug(logger, "Hay workers disponibles para ejecutar la query PID %d", query->pid);
+            return true;
+        } else {
+            log_debug(logger, "No hay workers disponibles para ejecutar la query PID asi que voy a buscar desalojarlo %d", query->pid);
+            // No hay worker libre: buscar worker con query de menor prioridad para desalojo
+            workers_conectados_t* worker_to_preempt = find_worker_with_lowest_priority_query(query, logger);
 
-            // Enviar mensaje de desalojo al worker
-            //TODOOOO send_preemption_message(worker_to_preempt->socket);
+            log_debug(logger, "Worker seleccionado para posible desalojo: %d", 
+                      worker_to_preempt ? worker_to_preempt->socket : -1);
+            //TODO santi hoy: me parece que esta funcion de find worker_with_lowest_priority_query no está devolviendo nada 
 
-            // Esperar confirmación de desalojo
-            log_debug(logger, "Esperando confirmación de desalojo del worker %d que tiene query PID %d",
-                      worker_to_preempt->socket,
-                      find_query_assigned_to_worker(worker_to_preempt->socket)); // esto lo puedo sacar
-            sem_wait(&sem_desalojo);
+            if (worker_to_preempt) {
+                log_debug(logger, "Iniciando desalojo en worker %d para ejecutar PID %d con mayor prioridad",
+                         worker_to_preempt->id, query->pid);
+
+               
+            op_code_t op_code = DESALOJO;
+            if (send(worker_to_preempt->socket, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
+                log_error(logger, "PID %d: error al enviar op_code", query->pid);
+                return;
+            }
+                
+
+                // Esperar confirmación de desalojo
+                log_debug(logger, "Esperando confirmación de desalojo del worker %d que tiene query PID %d",
+                          worker_to_preempt->id,
+                          find_query_assigned_to_worker(worker_to_preempt->socket));
+                sem_wait(&sem_desalojo);
+                log_debug(logger, "Desalojo confirmado para worker %d", worker_to_preempt->id);
+                return true;
+            } else {
+                log_debug(logger, "No hay workers para ejecutar PID %d y no se encontró candidato para desalojo", query->pid);
+                return false;
+            }
         }
-
-        return true;
     }
 
     log_error(logger, "Algoritmo de planificación desconocido: %s", algoritmo);
     return false;
 }
 
+
 // Función para ejecutar una query en un worker
 static void execute_query(querys_conectadas_t* query, t_log* logger) {
     workers_conectados_t* worker = find_available_worker();
-    if (worker!=NULL) {
+    if (worker != NULL && query != NULL) {
         assign_query_to_worker(worker, query->pid);
         query->socket_worker_asociado = worker->socket;
-        remove_from_READY_list_by_pid(query->pid,logger); 
+        remove_from_READY_list_by_pid(query->pid, logger); 
         add_to_EXEC_list(query, logger);
         print_exec_list(logger);
-        send_query_to_worker(worker->socket, query, logger); //TODO: REVISAR SI NO CONVIENE PONERLO EN OTRO LADO
-        log_info(logger, "Query PID %d asignada al worker %d", query->pid, worker->id);
-        
-    
-        
+        if (send_query_to_worker(worker->socket, query, logger) == EXIT_FAILURE) {
+            log_error(logger, "Error al enviar la query PID %d al worker %d", query->pid, worker->id);
+        } else {
+            log_info(logger, "Envío de Query a Worker: ## Se envía la Query <%d> (<%d>) al Worker <%d>", query->pid, query->prioridad, worker->id);
+        }
     }
 }
 
-void send_query_to_worker(int socket_worker, querys_conectadas_t* query, t_log* logger) {
-    log_debug(logger, "Enviando query PID %d al worker en socket %d", query->pid, socket_worker);
-    if (send(socket_worker, &query->pid, sizeof(int), 0) == -1) {
-        log_error(logger, "Error al enviar PID de la query al worker");
-        return;
-    }
-    int query_size = strlen(query->query_name) + 1; // +1 para el carácter nulo
-
-    if (send(socket_worker, &query_size, sizeof(int), 0) == -1) {
-        log_error(logger, "Error al enviar tamaño del mensaje de exit");
-        return;
+// ...existing code...
+static int serialize_and_send_query(int socket_worker, querys_conectadas_t* query, t_log* logger) {
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete){
+        return EXIT_FAILURE;
     }
 
-    if (send(socket_worker, query->query_name, query_size, 0) == -1) {
-        log_error(logger, "Error al enviar mensaje de exit");
-        return;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer)
+    {
+        free(paquete);
+        return EXIT_FAILURE;
     }
 
-    if (send(socket_worker, &query->pc, sizeof(int), 0) == -1) {
-        log_error(logger, "Error al enviar pc de la query al worker");
-        return;
+    uint32_t query_name_length = strlen(query->query_name);
+
+    // Calcular el tamaño del stream
+    paquete->buffer->stream_size = sizeof(uint32_t) + sizeof(uint32_t) + query_name_length + sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream)
+    {
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
     }
-   
-    
+
+    // Serializar PID, tamaño de nombre de la query, nombre de la query y PC
+    memcpy(paquete->buffer->stream, &query->pid, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + sizeof(uint32_t), &query_name_length, sizeof(uint32_t));
+    //printf("query_name_enviado: %s\n", query->query_name);
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t), query->query_name, query_name_length);
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + query_name_length, &query->pc, sizeof(uint32_t));
+
+    if(socket_worker == -1) {
+        log_error(logger, "Socket de Worker inválido para enviar la query PID %d", query->pid);
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar tamaño del stream
+    if (send(socket_worker, &(paquete->buffer->stream_size), sizeof(uint32_t), MSG_NOSIGNAL) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar stream
+    if (send(socket_worker, paquete->buffer->stream, paquete->buffer->stream_size, MSG_NOSIGNAL) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    return EXIT_SUCCESS;
 }
+
+
+int send_query_to_worker(int socket_worker, querys_conectadas_t* query, t_log* logger) {
+    log_debug(logger, "Serializando y enviando query PID %d al worker %d", query->pid, socket_worker);
+
+    op_code_t op_code = QUERY_REQUEST;
+    if (send(socket_worker, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
+        log_error(logger, "PID %d: error al enviar op_code", query->pid);
+        return EXIT_FAILURE;
+    }
+
+    if (serialize_and_send_query(socket_worker, query, logger) == EXIT_FAILURE) {
+        log_error(logger, "PID %d: error al serializar query", query->pid);
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+}
+
+
 
 querys_conectadas_t* remove_from_READY_list_by_pid(int pid, t_log* logger) {
     pthread_mutex_lock(&mutex_ready);
@@ -410,12 +518,13 @@ static bool should_continue_execution(bool* kernel_running_flag, t_log* logger) 
     return true;
 }
 
-void process_READY_list(const char* algoritmo,int aging_time, t_log* logger) {
+void process_READY_list(char* algoritmo,int aging_time, t_log* logger) {
     querys_conectadas_t* next_process = NULL;
     
     if (strcmp(algoritmo, "FIFO") == 0) {
         next_process = get_next_process_fifo(logger);
     } else if (strcmp(algoritmo, "PRIORIDADES") == 0) {
+        log_debug(logger, "Procesando READY con algoritmo PRIORIDADES");
         next_process = get_next_process_priority(aging_time,logger);
     } else {
         log_error(logger, "Algoritmo de planificación desconocido: %s", algoritmo);
@@ -423,17 +532,18 @@ void process_READY_list(const char* algoritmo,int aging_time, t_log* logger) {
     }
 
     if (next_process == NULL) {
-        log_debug(logger, "No hay procesos para ejecutar en READY");
+        log_debug(logger, "No hay procesos que pueda ejecutar en READY");
         return;
     }
-    printf("Proceso seleccionado PID %d con prioridad %d\n", next_process->pid, next_process->prioridad);
+    //printf("Proceso seleccionado PID %d con prioridad %d\n", next_process->pid, next_process->prioridad);
+    
 
-    if (can_execute_query(algoritmo,next_process, logger)) {
-        printf("Ejecutando proceso PID %d\n", next_process->pid);
+    if (can_execute_query(next_process,algoritmo, logger)) {
+        //printf("Ejecutando proceso PID %d\n", next_process->pid);
         execute_query(next_process, logger);
     } else {
        
-        printf("No se puede ejecutar proceso PID %d, devolviendo a READY\n", next_process->pid);
+        //printf("No se puede ejecutar proceso PID %d, devolviendo a READY\n", next_process->pid);
 
     }
 }
@@ -443,8 +553,8 @@ void *short_term_scheduler_loop(void *void_args) {
     sts_args_t *actual_args = (sts_args_t *)void_args;
     t_log *logger = actual_args->logger;
     t_master_config *config = actual_args->master_config;
-    const char* algoritmo = config->algoritmo_planificacion;
-    int aging_time = config->tiempo_aging;
+    char* algoritmo = actual_args->algoritmo;
+    int aging_time = actual_args->aging_time;
 
     log_debug(logger, "STS: Iniciado con algoritmo: %s", algoritmo);
 
@@ -456,7 +566,7 @@ void *short_term_scheduler_loop(void *void_args) {
         
         sem_wait(&planificador_sem);
 
-        log_debug(logger, "STS: Activación recibida. Procesando cola READY...");
+        log_debug(logger, "STS: Activación recibida. Procesando cola READY con algoritmo %s...",algoritmo);
 
         if (!is_READY_list_empty()) {
             process_READY_list(algoritmo,aging_time, logger);
@@ -476,6 +586,8 @@ void sem_post_planificador() {
 }
 
 
-
+void sem_post_desalojo() {
+    sem_post(&sem_desalojo);
+}
 
 

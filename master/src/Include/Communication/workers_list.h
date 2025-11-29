@@ -37,6 +37,7 @@ void set_worker_availability(int socket, bool available);
 void assign_query_to_worker(workers_conectados_t* worker, int query_pid);
 void unassign_query_from_worker(int worker_socket);
 
+
 // Debugging
 void print_workers_list(t_log* logger);
 

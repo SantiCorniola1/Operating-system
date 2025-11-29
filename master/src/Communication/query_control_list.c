@@ -106,39 +106,26 @@ querys_conectadas_t* find_query_by_pid(int pid) {
     return NULL;
 }
 
-
-void calculate_new_priority(querys_conectadas_t* pcb, struct timespec actual_time, int aging_time_ms, t_log* logger) {
-    if (aging_time_ms <= 0) {
-        log_warning(logger, "Tiempo de aging inválido (%d ms). No se aplicará aging.", aging_time_ms);
-        return;
-    }
-
-    log_debug(logger, "Calculando nueva prioridad para PID %d con prioridad actual %d", pcb->pid, pcb->prioridad);
-    // Calcular diferencia en milisegundos entre actual_time y ready_last_ts
-    double diff_ms = (actual_time.tv_sec - pcb->ready_last_ts.tv_sec) * 1000.0
-                   + (actual_time.tv_nsec - pcb->ready_last_ts.tv_nsec) / 1e6;
-    log_debug(logger, "Tiempo en READY para PID %d: %.2f ms", pcb->pid, diff_ms);
-
-    if (diff_ms >= aging_time_ms) {
-        int increments = (int)(diff_ms / aging_time_ms);
-        int old_priority = pcb->prioridad;
-
-        // Disminuir prioridad (aumentar "importancia")
-        pcb->prioridad -= increments;
-
-        // Asegurar que no baje de 0
-        if (pcb->prioridad < 0)
-            pcb->prioridad = 0;
-
-        log_debug(logger,
-            "Aging aplicado a PID %d: Prioridad %d -> %d (tiempo en READY: %.2f ms, cada %d ms)",
-            pcb->pid,
-            old_priority,
-            pcb->prioridad,
-            diff_ms,
-            aging_time_ms
-        );
-    }
+int count_query_control_connected_list() {
+    pthread_mutex_lock(&m_query_control);
+    int count = list_size(query_control_connected_list);
+    pthread_mutex_unlock(&m_query_control);
+    return count;
 }
 
 
+int find_socket_worker_by_query_socket(int socket_query) {
+    pthread_mutex_lock(&m_query_control);
+
+    for (int i = 0; i < list_size(query_control_connected_list); i++) {
+        querys_conectadas_t* query = list_get(query_control_connected_list, i);
+        if (query->query_socket == socket_query) {
+            int socket_worker = query->socket_worker_asociado;
+            pthread_mutex_unlock(&m_query_control);
+            return socket_worker;
+        }
+    }
+    
+    pthread_mutex_unlock(&m_query_control);
+    return -1; // No encontrado
+}

@@ -7,6 +7,8 @@
 #include "utils/Server/Include/server_connection.h"
 #include "Include/Communication/query_control_list.h"
 #include "Include/Communication/workers_list.h"
+#include "Include/planificador.h"
+#include "Include/aging.h"
 
 
 /**

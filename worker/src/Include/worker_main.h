@@ -7,7 +7,7 @@
 #include <commons/config.h>
 #include <commons/log.h>
 #include <pthread.h>
-#include <commons/collections/dictionary.h>
+#include <commons/collections/list.h>
 #include <sys/socket.h>
 #include <netdb.h>
 #include <unistd.h>
@@ -56,5 +56,7 @@ typedef enum
 
 } inst_codes_t;
 
+
+#define EXIT_WITH_ERROR 2
 
 #endif /* WORKER_MAIN_H_ */

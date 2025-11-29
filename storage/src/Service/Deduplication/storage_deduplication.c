@@ -1,7 +1,7 @@
 #include "Include/storage_deduplication.h"
 
 int procesar_bloque_con_deduplicacion(char *punto_montaje, void *contenido_bloque,
-                                      size_t block_size, int fs_size, t_log *logger)
+                                      size_t block_size, int fs_size, t_log *logger, uint32_t query_id)
 {
     // Calcular hash del contenido del bloque
     char *hash_bloque = calcular_hash_bloque(contenido_bloque, block_size, logger);
@@ -40,7 +40,7 @@ int procesar_bloque_con_deduplicacion(char *punto_montaje, void *contenido_bloqu
         }
 
         // Marcar bloque como ocupado
-        if (!marcar_bloque_ocupado(punto_montaje, bloque_libre, fs_size, block_size, logger))
+        if (!marcar_bloque_ocupado(punto_montaje, bloque_libre, fs_size, block_size, logger, query_id))
         {
             log_error(logger, "Error al marcar bloque %d como ocupado", bloque_libre);
             free(hash_bloque);
@@ -51,7 +51,7 @@ int procesar_bloque_con_deduplicacion(char *punto_montaje, void *contenido_bloqu
         if (!escribir_bloque_fisico(punto_montaje, bloque_libre, contenido_bloque, block_size, logger))
         {
             log_error(logger, "Error al escribir contenido al bloque %d", bloque_libre);
-            marcar_bloque_libre(punto_montaje, bloque_libre, fs_size, block_size, logger);
+            marcar_bloque_libre(punto_montaje, bloque_libre, fs_size, block_size, logger,query_id);
             free(hash_bloque);
             return -1;
         }
@@ -60,7 +60,7 @@ int procesar_bloque_con_deduplicacion(char *punto_montaje, void *contenido_bloqu
         if (!agregar_hash_al_indice(punto_montaje, hash_bloque, bloque_libre, logger))
         {
             log_error(logger, "Error al agregar hash al índice");
-            marcar_bloque_libre(punto_montaje, bloque_libre, fs_size, block_size, logger);
+            marcar_bloque_libre(punto_montaje, bloque_libre, fs_size, block_size, logger,query_id);
             free(hash_bloque);
             return -1;
         }
@@ -74,7 +74,7 @@ int procesar_bloque_con_deduplicacion(char *punto_montaje, void *contenido_bloqu
 }
 
 bool liberar_bloque_con_deduplicacion(char *punto_montaje, char *hash_bloque,
-                                      int fs_size, int block_size, t_log *logger)
+                                      int fs_size, int block_size, t_log *logger, uint32_t query_id)
 {
     // Buscar bloque por hash
     int numero_bloque = buscar_bloque_por_hash(punto_montaje, hash_bloque, logger);
@@ -99,7 +99,7 @@ bool liberar_bloque_con_deduplicacion(char *punto_montaje, char *hash_bloque,
     }
 
     // Marcar bloque como libre en bitmap
-    if (!marcar_bloque_libre(punto_montaje, numero_bloque, fs_size, block_size, logger))
+    if (!marcar_bloque_libre(punto_montaje, numero_bloque, fs_size, block_size, logger, query_id))
     {
         log_error(logger, "Error al marcar bloque %d como libre", numero_bloque);
         return false;

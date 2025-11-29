@@ -2,7 +2,7 @@
 
 void escribir_metadata_archivo(char *punto_montaje, int numero_archivo, void *contenido, size_t tamano, t_log *logger)
 {
-    char *metadata_path = string_from_format("%s/%s", punto_montaje, METADATA_FILES_DAT);
+    char *metadata_path = string_from_format("./%s/%s", punto_montaje, METADATA_FILES_DAT);
 
     FILE *file = fopen(metadata_path, "ab+");
     if (!file)
@@ -32,7 +32,7 @@ void escribir_metadata_archivo(char *punto_montaje, int numero_archivo, void *co
 
 void *leer_metadata_archivo(char *punto_montaje, int numero_archivo, size_t *tamano_leido, t_log *logger)
 {
-    char *metadata_path = string_from_format("%s/%s", punto_montaje, METADATA_FILES_DAT);
+    char *metadata_path = string_from_format("./%s/%s", punto_montaje, METADATA_FILES_DAT);
 
     FILE *file = fopen(metadata_path, "rb");
     if (!file)
@@ -91,7 +91,7 @@ void *leer_metadata_archivo(char *punto_montaje, int numero_archivo, size_t *tam
 
 void crear_metadata_archivo(char *punto_montaje, int numero_archivo, size_t tamano_inicial, t_log *logger)
 {
-    char *metadata_path = string_from_format("%s/%s", punto_montaje, METADATA_FILES_DAT);
+    char *metadata_path = string_from_format("./%s/%s", punto_montaje, METADATA_FILES_DAT);
 
     FILE *file = fopen(metadata_path, "ab+");
     if (!file)
@@ -122,7 +122,9 @@ void crear_metadata_archivo(char *punto_montaje, int numero_archivo, size_t tama
 
 void eliminar_metadata_archivo(char *punto_montaje, int numero_archivo, t_log *logger)
 {
-    char *metadata_path = string_from_format("%s/%s", punto_montaje, METADATA_FILES_DAT);
+    char *metadata_path = string_from_format("./%s/%s", punto_montaje, METADATA_FILES_DAT);
+
+    int tamano_inicial = 0;
 
     FILE *file = fopen(metadata_path, "r+b");
     if (!file)
@@ -143,7 +145,7 @@ void eliminar_metadata_archivo(char *punto_montaje, int numero_archivo, t_log *l
     }
     else
     {
-        log_info(logger, "Archivo de metadata creado: numero %d, tamano inicial %zu", numero_archivo, tamano_inicial);
+        log_info(logger, "Archivo de metadata creado: numero %d, tamano inicial %d", numero_archivo, tamano_inicial);
     }
 
     fclose(file);

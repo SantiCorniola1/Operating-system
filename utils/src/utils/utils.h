@@ -9,6 +9,12 @@
 #include <stdint.h>
 #include <pthread.h>
 #include <semaphore.h>
+#include <sys/socket.h>
+
+// MSG_NOSIGNAL no existe en macOS, definirlo si no está disponible
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
 
 
 
@@ -52,11 +58,16 @@ typedef enum
     ESCRITURA_NO_PERMITIDA=55,
     LECTURA_O_ESCRITURA_FUERA_DE_LIMITE=56,
     DISC=57,
-
+    OPERACION_OK=58,
+    FILE_PREEXISTENTE=59,
+    
     // A definir
     OP_READ_BLOCK = 80,
-    OP_WRITE_BLOCK = 81
+    OP_WRITE_BLOCK = 81,
 
+    CLOSE_CONNECTION = 100,
+    DISCONNECT = 101,
+    DISCONNECT_ACK = 102
     
 
     

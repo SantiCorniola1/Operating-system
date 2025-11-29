@@ -11,7 +11,7 @@ int master_wait_clients(t_log *logger, int socket_servidor)
     }
     else
     {
-        log_info(logger, "Cliente conectado");
+        log_debug(logger, "Cliente conectado");
     }
     return socket_conexion;
 }
@@ -27,6 +27,9 @@ int master_handle_clients(t_log *logger, int socket_servidor)
         t_conexion_args *args = malloc(sizeof(t_conexion_args));
         args->logger = logger;
         args->socket_conexion = socket_conexion;
+        sem_t sem_ack;
+        args->sem_ack = sem_ack;
+
 
         pthread_create(&thread, NULL, (void *)master_process_connections, (void *)args);
         pthread_detach(thread);

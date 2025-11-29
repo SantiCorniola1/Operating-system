@@ -12,6 +12,7 @@
 
 
 
+
 typedef struct
 {
     int pid; 
@@ -29,6 +30,8 @@ void print_query_control_connected_list(t_log* logger);
 querys_conectadas_t* find_query_by_socket(int socket);
 querys_conectadas_t* find_query_by_pid(int pid);
 void recalculate_priorities_in_ready(int aging_time, t_log* logger);
+int find_socket_worker_by_query_socket(int socket_query);
+int count_query_control_connected_list();
 
 
 #endif  // QUERY_CONTROL_LIST_H_
