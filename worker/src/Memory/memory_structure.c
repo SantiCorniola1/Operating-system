@@ -203,32 +203,51 @@ static int victim_lru_index(void) {
     return victim_idx;
 }
 
-// --- víctima por CLOCK-M (segunda oportunidad, sucio=evita solo si hay limpia) ---
+// --- víctima por CLOCK-M (segunda oportunidad modificado) ---
 static int victim_clockm_index(void) {
     int n = list_size(page_table);
     if (n == 0) return -1;
-    // 1ra vuelta: buscar use=0 y modified=0
-    for (int pass = 0; pass < 2; ++pass) {
+
+    // Contar páginas presentes
+    int present_count = 0;
+    for (int i = 0; i < n; ++i) {
+        page_entry_t* e = list_get(page_table, i);
+        if (e->present) present_count++;
+    }
+    if (present_count == 0) return -1;
+
+    for (int pass = 0; pass < 4; ++pass) {
         for (int scanned = 0; scanned < n; ++scanned) {
-            page_entry_t* e = list_get(page_table, (clock_hand + scanned) % n);
-            if (!e->present) continue;
-            if (e->use) { e->use = false; continue; }
-            if (pass == 0 && !e->modified) {
-                clock_hand = (clock_hand + scanned + 1) % n;
-                return (clock_hand + n - 1) % n;
+            int idx = (clock_hand + scanned) % n;
+            page_entry_t* e = list_get(page_table, idx);
+            
+            if (! e->present) continue;
+
+            bool target_modified = (pass == 1 || pass == 3);
+            
+            if (e->use) {
+                // En pasadas 1 y 3, limpiamos el bit use
+                if (pass >= 1) {
+                    e->use = false;
+                }
+                continue;
             }
-        }
-        // 2da vuelta: cualquier use=0 aunque modified=1
-        for (int scanned = 0; scanned < n; ++scanned) {
-            page_entry_t* e = list_get(page_table, (clock_hand + scanned) % n);
-            if (!e->present) continue;
-            if (e->use) { e->use = false; continue; }
-            if (pass == 1) {
-                clock_hand = (clock_hand + scanned + 1) % n;
-                return (clock_hand + n - 1) % n;
+
+            // use == 0, verificar modified
+            if (e->modified == target_modified || pass >= 2) {
+                // Pasadas 0 y 2: queremos modified=0
+                // Pasadas 1 y 3: queremos modified=1
+                // En pasadas 2+, si use=0 y no encontramos antes, aceptamos cualquiera
+                if ((pass < 2 && e->modified == target_modified) || 
+                    (pass >= 2 && ! e->modified) ||
+                    (pass == 3)) {
+                    clock_hand = (idx + 1) % n;
+                    return idx;  // Devolver el índice real
+                }
             }
         }
     }
+    
     return -1;
 }
 
