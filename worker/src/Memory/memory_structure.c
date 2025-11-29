@@ -323,7 +323,9 @@ static int load_from_storage(page_entry_t* e, t_worker_connections* connections,
     return EXIT_SUCCESS;
 }
 
-void mm_set_algorithm_clockm(bool enabled) { use_clockm = enabled; }
+void mm_set_algorithm_clockm(bool enabled) { 
+    printf("Cambio a Clock");
+    use_clockm = enabled; }
 
 int mm_get_or_load_page(const char* file, const char* tag, uint32_t logical_page, page_entry_t** output, uint32_t query_id,
                                   t_worker_connections* connections, t_log* logger)
