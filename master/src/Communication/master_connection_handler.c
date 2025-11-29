@@ -60,7 +60,11 @@ void master_process_connections(void *args)
             break;
 
         case ENVIO_READ:
-            resend_package_to_query_control(find_query_by_pid(find_query_assigned_to_worker(socket_conexion))->query_socket, socket_conexion,logger);
+            if(resend_package_to_query_control(find_query_by_pid(find_query_assigned_to_worker(socket_conexion))->query_socket, socket_conexion,logger) != EXIT_SUCCESS)
+            {
+                log_error(logger, "Murio");
+                return -1;
+            }
             log_info(logger,"Envío de lectura de Query a Query Control: “## Se envía un mensaje de lectura de la Query <%i> en el Worker <%i> al Query Control",find_query_assigned_to_worker(socket_conexion),find_worker_by_socket(socket_conexion)->id);
             
         break;
@@ -138,7 +142,7 @@ void master_process_connections(void *args)
             log_info(logger,"Finalización de Query en Worker: “## Se terminó la Query <%i> en el Worker <%i>",pid,find_worker_by_socket(socket_conexion)->id);
             break;
         case LECTURA_O_ESCRITURA_FUERA_DE_LIMITE:
-             log_debug(logger, "## Mensaje de LECTURA O ESCRITURA FUERA DE LIMITE recibido");
+            log_debug(logger, "## Mensaje de LECTURA O ESCRITURA FUERA DE LIMITE recibido");
             if (deserialize_desalojo(socket_conexion, &pid, &pc) == -1) {
                 log_error(logger, "Error al deserializar el mensaje de DESALOJO");
                 break;
@@ -192,9 +196,9 @@ void master_process_connections(void *args)
         }
     }
 
-    if(socket_conexion == -1) {
-        handle_disconnection(socket_conexion, logger, sem_ack);
-    }
+    //if(socket_conexion == -1) {
+    //    handle_disconnection(socket_conexion, logger, sem_ack);
+    //}
 
     // Cerrar socket al finalizar
     close(socket_conexion);
@@ -291,11 +295,13 @@ void handle_disconnection(int socket_conexion, t_log* logger,sem_t sem_ack) {
             // La query estaba en ejecución, moverla a EXIT
              log_info(logger,"Desconexión de Worker: “## Se desconecta el Worker <%i> - Se finaliza la Query <%i> - Cantidad total de Workers: <%i> ”",
                  worker->id, worker->assigned_query, count_workers());
-            send_exit_notifications("DESCONEXION DE WORKER", query->query_socket, logger);
+            
             remove_from_EXEC_list_by_pid(query->pid, logger);
             add_to_exit_queue(query, logger);
             disconect_query_control2(query->query_socket,socket_conexion, logger); 
+            send_exit_notifications("DESCONEXION DE WORKER", query->query_socket, logger);
             log_info(logger, "Desalojo de Query en Worker: “## Se desaloja la Query <%i> (%i) del Worker <%i> - Motivo: <DESCONEXION>", query->pid,query->prioridad,worker->id);
+
         }
         
         
@@ -429,6 +435,15 @@ int deserialize_desalojo(int socket_master, uint32_t *out_pid, uint32_t *out_pc)
 
 
 int resend_package_to_query_control(int socket_query_control, int socket_worker, t_log* logger) {
+
+    if (socket_query_control == -1) {
+        log_error(logger, "Socket de Query Control inválido");
+        return EXIT_FAILURE;
+    }
+    if(socket_worker == -1) {
+        log_error(logger, "Socket de Worker inválido");
+        return EXIT_FAILURE;
+    }
     
 
     t_paquete* paquete = malloc(sizeof(t_paquete));

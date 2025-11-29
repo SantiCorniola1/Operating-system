@@ -1,4 +1,5 @@
 #include "../Include/planificador.h"
+#include <sys/socket.h>
 
 
 
@@ -374,17 +375,17 @@ static bool can_execute_query(querys_conectadas_t* query, char* algoritmo, t_log
 // Función para ejecutar una query en un worker
 static void execute_query(querys_conectadas_t* query, t_log* logger) {
     workers_conectados_t* worker = find_available_worker();
-    if (worker!=NULL) {
+    if (worker != NULL && query != NULL) {
         assign_query_to_worker(worker, query->pid);
         query->socket_worker_asociado = worker->socket;
-        remove_from_READY_list_by_pid(query->pid,logger); 
+        remove_from_READY_list_by_pid(query->pid, logger); 
         add_to_EXEC_list(query, logger);
         print_exec_list(logger);
-        send_query_to_worker(worker->socket, query, logger);
-        log_info(logger, "Envío de Query a Worker: “## Se envía la Query <%d> (<%d>) al Worker <%d>”", query->pid, query->prioridad, worker->id);
-        
-    
-        
+        if (send_query_to_worker(worker->socket, query, logger) == EXIT_FAILURE) {
+            log_error(logger, "Error al enviar la query PID %d al worker %d", query->pid, worker->id);
+        } else {
+            log_info(logger, "Envío de Query a Worker: ## Se envía la Query <%d> (<%d>) al Worker <%d>", query->pid, query->prioridad, worker->id);
+        }
     }
 }
 
@@ -421,8 +422,16 @@ static int serialize_and_send_query(int socket_worker, querys_conectadas_t* quer
     memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t), query->query_name, query_name_length);
     memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t) + query_name_length, &query->pc, sizeof(uint32_t));
 
+    if(socket_worker == -1) {
+        log_error(logger, "Socket de Worker inválido para enviar la query PID %d", query->pid);
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
     // Enviar tamaño del stream
-    if (send(socket_worker, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
+    if (send(socket_worker, &(paquete->buffer->stream_size), sizeof(uint32_t), MSG_NOSIGNAL) == -1)
     {
         free(paquete->buffer->stream);
         free(paquete->buffer);
@@ -443,18 +452,20 @@ static int serialize_and_send_query(int socket_worker, querys_conectadas_t* quer
 }
 
 
-void send_query_to_worker(int socket_worker, querys_conectadas_t* query, t_log* logger) {
+int send_query_to_worker(int socket_worker, querys_conectadas_t* query, t_log* logger) {
     log_debug(logger, "Serializando y enviando query PID %d al worker %d", query->pid, socket_worker);
 
     op_code_t op_code = QUERY_REQUEST;
     if (send(socket_worker, &op_code, sizeof(op_code_t), 0) == -1) {
         log_error(logger, "PID %d: error al enviar op_code", query->pid);
-        return;
+        return EXIT_FAILURE;
     }
 
     if (serialize_and_send_query(socket_worker, query, logger) == EXIT_FAILURE) {
         log_error(logger, "PID %d: error al serializar query", query->pid);
+        return EXIT_FAILURE;
     }
+    return EXIT_SUCCESS;
 }
 
 

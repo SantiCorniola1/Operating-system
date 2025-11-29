@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <inttypes.h>
 #include <unistd.h>
+#include <semaphore.h>
 
 // Commons libraries
 #include <commons/log.h>
