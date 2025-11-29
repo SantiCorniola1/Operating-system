@@ -129,7 +129,7 @@ int memory_read(uint32_t frame_index, uint32_t offset, uint32_t length, void* bu
     return EXIT_SUCCESS;
 }
 
-int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32_t length) {
+int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32_t length, uint32_t query_id, t_log* logger) {
     if (memory_space == NULL || data == NULL || validate_access(frame_index, offset, length) != 0) {
         return EXIT_FAILURE;
     }
@@ -138,6 +138,8 @@ int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32
     pthread_mutex_lock(&memory_space->memory_mutex);
     memcpy((uint8_t*)memory_space->memory_space + frame_index * memory_space->page_size + offset, data, length);
     pthread_mutex_unlock(&memory_space->memory_mutex);
+    // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
+    log_info(logger, "## Query %d: - Acción: ESCRIBIR - Dirección Física: %d - Valor: %s", query_id, frame_index * memory_space->page_size + offset, (char*)data);
     return EXIT_SUCCESS;
 }
 

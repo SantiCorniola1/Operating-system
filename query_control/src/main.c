@@ -23,7 +23,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Crear logger
-    t_log* logger = log_create("Query_Control.log", "Query_Control", 1, LOG_LEVEL_TRACE);
+    t_log* logger = log_create("Query_Control.log", "Query_Control", 1, LOG_LEVEL_INFO);
     if (logger == NULL) {
         perror("Error al crear el logger");
         return EXIT_FAILURE;

@@ -25,7 +25,7 @@ int main(int argc, char* argv[]) {
     // Crear logger
     char log_name[50];
     snprintf(log_name, sizeof(log_name), "Worker_%d.log", worker_id);
-    t_log* logger = log_create(log_name, "Worker", 1, LOG_LEVEL_TRACE);
+    t_log* logger = log_create(log_name, "Worker", 1, LOG_LEVEL_INFO);
     if (logger == NULL) {
         perror("Error al crear el logger");
         return EXIT_FAILURE;

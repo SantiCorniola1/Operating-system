@@ -159,7 +159,7 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, ui
             return EXIT_FAILURE; 
         }
 
-        if (memory_write((uint32_t)pe->frame, s->in_page_offset, (const uint8_t*)contenido + consumed, s->length_in_this_page) != EXIT_SUCCESS) {
+        if (memory_write((uint32_t)pe->frame, s->in_page_offset, (const uint8_t*)contenido + consumed, s->length_in_this_page, query_id, logger) != EXIT_SUCCESS) {
             if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
             return EXIT_FAILURE;
         }
@@ -171,8 +171,8 @@ int inst_write(t_instruction* instruction, t_worker_connections* connections, ui
     }
 
     // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
-    log_info(logger, "## Query %d: Acción: ESCRIBIR - Dirección Física: %s - Valor: %s",
-             query_id, instruction->param3, instruction->param4); 
+    // log_info(logger, "## Query %d: Acción: ESCRIBIR - Dirección Física: %s - Valor: %s",
+    //          query_id, instruction->param3, instruction->param4); 
 
     for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
     list_destroy(parts);
