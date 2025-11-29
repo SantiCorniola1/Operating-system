@@ -1,6 +1,5 @@
 #include "../Include/Communication/master_connection_handler.h"
 
-static sem_t sem_ack;
 
 
 void master_process_connections(void *args)
@@ -8,12 +7,8 @@ void master_process_connections(void *args)
     t_conexion_args *conexion_args = (t_conexion_args *)args;
     t_log *logger = conexion_args->logger;
     int socket_conexion = conexion_args->socket_conexion;
+    sem_t sem_ack = conexion_args->sem_ack;
     free(conexion_args);
-
-     if (sem_init(&sem_ack, 0, 0) != 0) {
-        log_error(logger, "Error inicializando semáforo de desalojo");
-        exit(EXIT_FAILURE);
-    }
 
     log_debug(logger, "Nueva conexión establecida en socket %d", socket_conexion);
 
@@ -31,7 +26,7 @@ void master_process_connections(void *args)
         if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0)
         {
             log_error(logger, "Error al recibir el mensaje del cliente en socket %d, desconectando...", socket_conexion);
-            handle_disconnection(socket_conexion, logger);
+            handle_disconnection(socket_conexion, logger, sem_ack);
             break;
         }
 
@@ -198,7 +193,7 @@ void master_process_connections(void *args)
     }
 
     if(socket_conexion == -1) {
-        handle_disconnection(socket_conexion, logger);
+        handle_disconnection(socket_conexion, logger, sem_ack);
     }
 
     // Cerrar socket al finalizar
@@ -285,7 +280,7 @@ int master_handle_worker_handshake(t_log *logger, int socket_conexion)
 }
 
 
-void handle_disconnection(int socket_conexion, t_log* logger) {
+void handle_disconnection(int socket_conexion, t_log* logger,sem_t sem_ack) {
     // Primero, verificar si es un Worker
     workers_conectados_t* worker = find_worker_by_socket(socket_conexion);
     if (worker != NULL) {
@@ -312,7 +307,7 @@ void handle_disconnection(int socket_conexion, t_log* logger) {
 
     // Si no es un Worker, verificar si es un Query Control
     
-    disconect_query_control(socket_conexion,find_socket_worker_by_query_socket(socket_conexion) ,logger);
+    disconect_query_control(socket_conexion,find_socket_worker_by_query_socket(socket_conexion) ,logger,sem_ack);
 
     log_warning(logger, "Desconexión en socket %d que no corresponde a Worker ni Query Control conocidos", socket_conexion);
 }
@@ -340,7 +335,7 @@ void send_exit_notifications(char* mensaje,int socket ,t_log* logger) {
 }
 
 
-void disconect_query_control(int socket_query,int socket_worker, t_log* logger) { // ESTO PUEDE DAR ERROES
+void disconect_query_control(int socket_query,int socket_worker, t_log* logger, sem_t sem_ack) { // ESTO PUEDE DAR ERROES
     querys_conectadas_t* query = find_query_by_socket(socket_query);
     log_debug(logger, "ENTRA POR DISCONECT QUERY CONTROL 1 %d", socket_query);
     if (query != NULL) {

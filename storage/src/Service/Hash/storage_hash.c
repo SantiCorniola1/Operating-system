@@ -15,7 +15,7 @@ char *calcular_hash_bloque(char *content, int size, t_log *logger)
         return NULL;
     }
 
-    log_debug(logger, "Hash calculadoQ: %s para bloque de %d bytes", hash, size);
+    log_debug(logger, "Hash calculado: %s para bloque de %d bytes", hash, size);
     return hash;
 }
 

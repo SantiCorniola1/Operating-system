@@ -23,6 +23,7 @@ typedef struct
 {
   t_log *logger;
   int socket_conexion;
+  sem_t sem_ack;
 } t_conexion_args;
 
 int create_server_socket(char* port, t_log* logger);
