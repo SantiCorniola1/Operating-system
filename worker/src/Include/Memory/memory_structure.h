@@ -45,7 +45,7 @@ void  release_frame(uint32_t frame_index);
 void* memory_frame_ptr(uint32_t frame_index);
 
 // Accesos con retardo
-int memory_read (uint32_t frame_index, uint32_t offset, uint32_t length, void* buffer);
+int memory_read (uint32_t frame_index, uint32_t offset, uint32_t length, void* buffer, uint32_t query_id, t_log* logger);
 int memory_write(uint32_t frame_index, uint32_t offset, const void* data, uint32_t length);
 
 // Capa de paginación a demanda

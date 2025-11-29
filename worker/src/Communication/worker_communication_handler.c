@@ -63,14 +63,14 @@ int worker_send_to_storage(t_worker_connections* connections, op_code_t op_code,
     log_debug(logger, "Worker %d: Enviando operación %d al Storage", worker_id, op_code);
 
     // Enviar op_code
-    if (send(socket_storage, &op_code, sizeof(op_code_t), 0) == EXIT_FAILURE) {
+    if (send(socket_storage, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) == EXIT_FAILURE) {
         log_error(logger, "Worker %d: Error al enviar op_code al Storage", worker_id);
         return EXIT_FAILURE;
     }
 
     // Enviar datos si los hay
     if (data != NULL && data_size > 0) {
-        if (send(socket_storage, data, data_size, 0) == EXIT_FAILURE) {
+        if (send(socket_storage, data, data_size, MSG_NOSIGNAL) == EXIT_FAILURE) {
             log_error(logger, "Worker %d: Error al enviar datos al Storage", worker_id);
             return EXIT_FAILURE;
         }
@@ -92,20 +92,20 @@ int worker_send_to_master(t_worker_connections* connections, int query_id, op_co
     log_debug(logger, "Worker %d: Enviando respuesta tipo %d al Master para Query %d", worker_id, response_type, query_id);
 
     // Enviar response_type
-    if (send(socket_master, &response_type, sizeof(op_code_t), 0) == EXIT_FAILURE) {
+    if (send(socket_master, &response_type, sizeof(op_code_t), MSG_NOSIGNAL) == EXIT_FAILURE) {
         log_error(logger, "Worker %d: Error al enviar response_type al Master", worker_id);
         return EXIT_FAILURE;
     }
 
     // Enviar query_id
-    if (send(socket_master, &query_id, sizeof(int), 0) == EXIT_FAILURE) {
+    if (send(socket_master, &query_id, sizeof(int), MSG_NOSIGNAL) == EXIT_FAILURE) {
         log_error(logger, "Worker %d: Error al enviar query_id al Master", worker_id);
         return EXIT_FAILURE;
     }
 
     // Enviar datos si los hay
     if (data != NULL && data_size > 0) {
-        if (send(socket_master, data, data_size, 0) == EXIT_FAILURE) {
+        if (send(socket_master, data, data_size, MSG_NOSIGNAL) == EXIT_FAILURE) {
             log_error(logger, "Worker %d: Error al enviar datos al Master", worker_id);
             return EXIT_FAILURE;
         }
@@ -121,13 +121,13 @@ int worker_handshake_storage(int socket_storage, int worker_id, t_log* logger)
 
     // Enviar handshake op_code
     op_code_t handshake = HANDSHAKEWORKER;
-    if (send(socket_storage, &handshake, sizeof(op_code_t), 0) == EXIT_FAILURE) {
+    if (send(socket_storage, &handshake, sizeof(op_code_t), MSG_NOSIGNAL) == EXIT_FAILURE) {
         log_error(logger, "Worker %d: Error al enviar handshake al Storage", worker_id);
         return EXIT_FAILURE;
     }
 
     // TODO: Enviar worker_id al Storage
-    if (send(socket_storage, &worker_id, sizeof(int), 0) == EXIT_FAILURE) {
+    if (send(socket_storage, &worker_id, sizeof(int), MSG_NOSIGNAL) == EXIT_FAILURE) {
         log_error(logger, "Worker %d: Error al enviar worker_id al Storage", worker_id);
         return EXIT_FAILURE;
     }
@@ -144,13 +144,13 @@ int worker_handshake_master(int socket_master, int worker_id, t_log* logger)
 
     // Enviar handshake op_code
     op_code_t handshake = HANDSHAKEWORKER;
-    if (send(socket_master, &handshake, sizeof(op_code_t), 0) == EXIT_FAILURE) {
+    if (send(socket_master, &handshake, sizeof(op_code_t), MSG_NOSIGNAL) == EXIT_FAILURE) {
         log_error(logger, "Worker %d: Error al enviar handshake al Master", worker_id);
         return EXIT_FAILURE;
     }
 
     // Enviar worker_id al Master
-    if (send(socket_master, &worker_id, sizeof(int), 0) == EXIT_FAILURE) {
+    if (send(socket_master, &worker_id, sizeof(int), MSG_NOSIGNAL) == EXIT_FAILURE) {
         log_error(logger, "Worker %d: Error al enviar worker_id al Master", worker_id);
         return EXIT_FAILURE;
     }

@@ -34,7 +34,7 @@ static int send_all(int socket_fd, const void *buffer, size_t length)
 
     while (total_sent < length)
     {
-        ssize_t sent = send(socket_fd, bytes + total_sent, length - total_sent, 0);
+        ssize_t sent = send(socket_fd, bytes + total_sent, length - total_sent, MSG_NOSIGNAL);
         if (sent <= 0)
         {
             return -1;
@@ -53,7 +53,7 @@ void handle_create_file(t_worker_info *worker_info, t_log *logger)
     if (deserialize_file_instruction(worker_info->socket_conexion, &instr))
     {
         log_error(logger, "Error deserializando CREATE del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
+        send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL);
         return;
     }
 
@@ -70,7 +70,7 @@ void handle_create_file(t_worker_info *worker_info, t_log *logger)
         result = OPERACION_OK;
     }
 
-    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de CREATE al worker %d", worker_info->worker_id);
     }
@@ -86,7 +86,7 @@ void handle_truncate_file(t_worker_info *worker_info, t_log *logger)
     if (deserialize_truncate_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
         log_error(logger, "Error deserializando TRUNCATE del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
+        send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL);
         return;
     }
 
@@ -149,7 +149,7 @@ void handle_truncate_file(t_worker_info *worker_info, t_log *logger)
         }
     }
 
-    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de TRUNCATE al worker %d", worker_info->worker_id);
     }
@@ -195,7 +195,7 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
         log_error(logger, "WRITE no permitido sobre %s:%s en estado COMMITED", instr.file_name, instr.file_tag);
         destruir_metadata(metadata);
         op_code = ESCRITURA_NO_PERMITIDA;
-        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) <= 0){
             log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
             return;
         }
@@ -208,7 +208,7 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
                   instr.file_name, instr.file_tag, instr.logical_block, metadata->blocks_count);
         destruir_metadata(metadata);
         op_code = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
-        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) <= 0){
             log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
             return;
         }
@@ -257,7 +257,7 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
     {
         log_error(logger, "No se pudo procesar deduplicación para WRITE");
         op_code = ESPACIO_INSUFICIENTE;
-        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0) {
+        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) <= 0) {
             log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
         }
         if (contenido_viejo) free(contenido_viejo);
@@ -338,7 +338,7 @@ void handle_write_file(t_worker_info *worker_info, t_log *logger)
              instr.query_id, instr.file_name, instr.file_tag, instr.logical_block);
 
     op_code = OPERACION_OK;
-    if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+    if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) <= 0){
         log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
     }
 
@@ -392,7 +392,7 @@ void handle_read_file(t_worker_info *worker_info, t_log *logger)
         send_placeholder = true;
         
         op_code = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
-        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+        if (send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) <= 0){
             log_error(logger, "No se pudo enviar resultado de WRITE al worker %d", worker_info->worker_id);
             return;
         }
@@ -448,7 +448,7 @@ void handle_read_file(t_worker_info *worker_info, t_log *logger)
         log_info(logger, "DEBUG CONTENT (String): %.*s", (int)bytes_read, (char *)block_content);
 
         op_code = OPERACION_OK;
-        if(send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+        if(send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) <= 0){
             log_error(logger, "No se pudo enviar resultado de READ al worker %d", worker_info->worker_id); 
             goto cleanup;
         }
@@ -472,7 +472,7 @@ send_response:
         if (placeholder != NULL)
         {
             op_code = OPERACION_OK;
-            if(send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), 0) <= 0){
+            if(send(worker_info->socket_conexion, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) <= 0){
                 log_error(logger, "No se pudo enviar resultado de READ al worker %d", worker_info->worker_id);
                 free(placeholder);
                 goto cleanup;
@@ -497,7 +497,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
     if (deserialize_tag_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
         log_error(logger, "Error deserializando TAG del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
+        send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL);
         return;
     }
 
@@ -607,7 +607,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
     log_info(logger, "##%u - Tag creado %s:%s", instr.query_id, instr.new_file_name, instr.new_file_tag);
     result = OPERACION_OK;
 
-    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de TAG al worker %d", worker_info->worker_id);
     }
@@ -618,7 +618,7 @@ void handle_tag_file(t_worker_info *worker_info, t_log *logger)
     return;
 
 response:
-    send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
+    send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL);
     free(instr.file_name);
     free(instr.file_tag);
     free(instr.new_file_name);
@@ -759,7 +759,7 @@ void handle_commit_file(t_worker_info *worker_info, t_log *logger)
 
 response:
 
-    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de COMMIT al worker %d", worker_info->worker_id);
     }
@@ -775,7 +775,7 @@ void handle_delete_file(t_worker_info *worker_info, t_log *logger)
     if (deserialize_file_instruction(worker_info->socket_conexion, &instr) == EXIT_FAILURE)
     {
         log_error(logger, "Error deserializando DELETE del worker %d", worker_info->worker_id);
-        send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0);
+        send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL);
         return;
     }
 
@@ -870,7 +870,7 @@ void handle_delete_file(t_worker_info *worker_info, t_log *logger)
     result = OPERACION_OK;
 
 response:
-    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), 0) <= 0)
+    if (send(worker_info->socket_conexion, &result, sizeof(op_code_t), MSG_NOSIGNAL) <= 0)
     {
         log_error(logger, "No se pudo enviar resultado de DELETE al worker %d", worker_info->worker_id);
     }

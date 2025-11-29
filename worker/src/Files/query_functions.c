@@ -92,7 +92,7 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
         }
 
         // retardo y copia
-        if (memory_read((uint32_t)pe->frame, s->in_page_offset, s->length_in_this_page, (uint8_t*)out + written) != EXIT_SUCCESS) {
+        if (memory_read((uint32_t)pe->frame, s->in_page_offset, s->length_in_this_page, (uint8_t*)out + written, query_id, logger) != EXIT_SUCCESS) {
             log_error(logger,"memory read error");
             if (parts) { for (int i=0;i<list_size(parts);++i) free(list_get(parts,i)); list_destroy(parts); }
             if (out) free(out);
@@ -120,8 +120,8 @@ int inst_read(t_instruction* instruction, t_worker_connections* connections, uin
         return EXIT_FAILURE;
     }
 
-    // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
-    log_info(logger, "## Query %d: - Acción: LEER - Dirección Física: %s - Valor: %s", query_id, instruction->param3, (char*)out); // :contentReference[oaicite:14]{index=14}
+    // // Log Obligatorio: "Lectura/Escritura Memoria: “Query <QUERY_ID>: Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”."
+    // log_info(logger, "## Query %d: - Acción: LEER - Dirección Física: %s - Valor: %s", query_id, instruction->param3, (char*)out); // :contentReference[oaicite:14]{index=14}
 
     // cleanup
     for (int i=0;i<list_size(parts);++i) free(list_get(parts,i));
@@ -271,7 +271,7 @@ int inst_end(t_instruction* instruction, t_worker_connections* connections, uint
     // Implementación específica para END
     op_code_t end_code = END_COMAND;
     set_query_exit_status(1); // Indicar que la query debe finalizar
-    if(send(connections->socket_master, &end_code, sizeof(op_code_t), 0) == -1) {
+    if(send(connections->socket_master, &end_code, sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
         log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", query_id);
         return EXIT_FAILURE;
     }
@@ -321,7 +321,7 @@ int recieve_response_from_storage(t_worker_connections* connections, t_log* logg
             return EXIT_FAILURE;   
     }
     log_debug(logger, "Enviando notificación de error de query al Master");
-    if(send(connections->socket_master, &response_code, sizeof(op_code_t), 0) == -1) {
+    if(send(connections->socket_master, &response_code, sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
         log_error(logger, "Worker %d: Error al enviar OP_CODE al Master", worker_id);
         set_connections_status(0);
         return EXIT_FAILURE;

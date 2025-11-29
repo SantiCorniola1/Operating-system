@@ -347,7 +347,7 @@ static bool can_execute_query(querys_conectadas_t* query, char* algoritmo, t_log
 
                
             op_code_t op_code = DESALOJO;
-            if (send(worker_to_preempt->socket, &op_code, sizeof(op_code_t), 0) == -1) {
+            if (send(worker_to_preempt->socket, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
                 log_error(logger, "PID %d: error al enviar op_code", query->pid);
                 return;
             }
@@ -440,7 +440,7 @@ static int serialize_and_send_query(int socket_worker, querys_conectadas_t* quer
     }
 
     // Enviar stream
-    if (send(socket_worker, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
+    if (send(socket_worker, paquete->buffer->stream, paquete->buffer->stream_size, MSG_NOSIGNAL) == -1)
     {
         free(paquete->buffer->stream);
         free(paquete->buffer);
@@ -456,7 +456,7 @@ int send_query_to_worker(int socket_worker, querys_conectadas_t* query, t_log* l
     log_debug(logger, "Serializando y enviando query PID %d al worker %d", query->pid, socket_worker);
 
     op_code_t op_code = QUERY_REQUEST;
-    if (send(socket_worker, &op_code, sizeof(op_code_t), 0) == -1) {
+    if (send(socket_worker, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
         log_error(logger, "PID %d: error al enviar op_code", query->pid);
         return EXIT_FAILURE;
     }

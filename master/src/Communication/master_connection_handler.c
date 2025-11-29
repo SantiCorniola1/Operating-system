@@ -322,17 +322,17 @@ void send_exit_notifications(char* mensaje,int socket ,t_log* logger) {
     int msg_size = strlen(mensaje) + 1; // +1 para el carácter nulo
 
     op_code_t op_code = DISC;
-    if(send(socket, &op_code, sizeof(op_code_t), 0) == -1) {
+    if(send(socket, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al enviar op_code de exit");
         return;
     }
 
-    if (send(socket, &msg_size, sizeof(int), 0) == -1) {
+    if (send(socket, &msg_size, sizeof(int), MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al enviar tamaño del mensaje de exit");
         return;
     }
 
-    if (send(socket, mensaje, msg_size, 0) == -1) {
+    if (send(socket, mensaje, msg_size, MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al enviar mensaje de exit");
         return;
     }
@@ -355,7 +355,7 @@ void disconect_query_control(int socket_query,int socket_worker, t_log* logger, 
             remove_from_EXEC_list_by_pid(query->pid, logger);
             
             op_code_t op_code = DISCONNECT;
-            if (send(socket_worker, &op_code, sizeof(op_code_t), 0) == -1) {
+            if (send(socket_worker, &op_code, sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
                 log_error(logger, "Error al notificar al Worker sobre la desconexión de Query Control");
             } else {
                 log_debug(logger, "Notificación de desconexión enviada al Worker en socket %d", socket_worker);
@@ -481,19 +481,19 @@ int resend_package_to_query_control(int socket_query_control, int socket_worker,
     }
 
     // Enviar op_code
-    if (send(socket_query_control, &(paquete->op_code), sizeof(op_code_t), 0) == -1) {
+    if (send(socket_query_control, &(paquete->op_code), sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al reenviar op_code al Query Control");
         return EXIT_FAILURE;
     }
 
     // Enviar tamaño del stream
-    if (send(socket_query_control, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1) {
+    if (send(socket_query_control, &(paquete->buffer->stream_size), sizeof(uint32_t), MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al reenviar tamaño del stream al Query Control");
         return EXIT_FAILURE;
     }
 
     // Enviar stream
-    if (send(socket_query_control, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1) {
+    if (send(socket_query_control, paquete->buffer->stream, paquete->buffer->stream_size, MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al reenviar stream al Query Control");
         return EXIT_FAILURE;
     }

@@ -117,7 +117,7 @@ int storage_handle_worker_handshake(t_log *logger, int socket_conexion)
     }
 
     uint32_t block_size = (uint32_t)superblock->block_size;
-    if (send(socket_conexion, &block_size, sizeof(uint32_t), 0) <= 0)
+    if (send(socket_conexion, &block_size, sizeof(uint32_t), MSG_NOSIGNAL) <= 0)
     {
         log_error(logger, "Error al enviar block_size al Worker %d", worker_id);
         return -1;

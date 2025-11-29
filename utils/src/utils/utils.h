@@ -9,6 +9,12 @@
 #include <stdint.h>
 #include <pthread.h>
 #include <semaphore.h>
+#include <sys/socket.h>
+
+// MSG_NOSIGNAL no existe en macOS, definirlo si no está disponible
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
 
 
 

@@ -7,7 +7,7 @@ int query_control_handshake_master(int socket_master, t_log* logger)
 
     // Enviar handshake op_code
     op_code_t handshake = HANDSHAKEQC;
-    if (send(socket_master, &handshake, sizeof(op_code_t), 0) == -1) {
+    if (send(socket_master, &handshake, sizeof(op_code_t), MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al enviar handshake al Master");
         return -1;
     }

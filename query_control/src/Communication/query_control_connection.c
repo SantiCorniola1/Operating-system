@@ -79,19 +79,19 @@ int query_control_send_query(t_query_control_connection* connection)
 
     // Enviar tamaño del path
     int path_size = strlen(connection->query_name) + 1;
-    if (send(socket_master, &path_size, sizeof(int), 0) == -1) {
+    if (send(socket_master, &path_size, sizeof(int), MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al enviar tamaño del path de query");
         return -1;
     }
 
     // Enviar path de la query
-    if (send(socket_master, connection->query_name, path_size, 0) == -1) {
+    if (send(socket_master, connection->query_name, path_size, MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al enviar path de query");
         return -1;
     }
 
     // Enviar prioridad
-    if (send(socket_master, &connection->prioridad, sizeof(int), 0) == -1) {
+    if (send(socket_master, &connection->prioridad, sizeof(int), MSG_NOSIGNAL) == -1) {
         log_error(logger, "Error al enviar prioridad");
         return -1;
     }
@@ -203,7 +203,7 @@ void recv_exit_notifications(int socket,t_log* logger) {
 
     op_code_t close_code = CLOSE_CONNECTION;
     
-    send(socket, &close_code, sizeof(op_code_t), 0);
+    send(socket, &close_code, sizeof(op_code_t), MSG_NOSIGNAL);
 
 
     free(mensaje);
